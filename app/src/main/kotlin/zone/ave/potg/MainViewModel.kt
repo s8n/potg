@@ -1,0 +1,302 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package zone.ave.potg
+
+import android.app.Application
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.hardware.usb.UsbManager
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import zone.ave.potg.core.Driver
+import zone.ave.potg.core.DriverChoice
+import zone.ave.potg.core.Drivers
+import zone.ave.potg.core.Duplex
+import zone.ave.potg.core.MediaType
+import zone.ave.potg.core.Paper
+import zone.ave.potg.core.PrintOptions
+import zone.ave.potg.core.PrinterModel
+import zone.ave.potg.core.Tray
+import zone.ave.potg.core.parsePageRange
+
+data class UiState(
+    val printers: List<Printer> = emptyList(),
+    val selected: String? = null,
+    /** Printers seen on the network that have not been added. */
+    val nearby: List<NetworkPrinter> = emptyList(),
+    val contacting: Boolean = false,
+    val models: List<PrinterModel> = emptyList(),
+    val trays: List<Tray> = listOf(Tray.AUTO),
+    val mediaTypes: List<MediaType> = listOf(MediaType.PLAIN),
+    val options: PrintOptions = PrintOptions(),
+    val fit: Boolean = true,
+    val range: String = "",
+    val documentName: String? = null,
+    val pageCount: Int = 0,
+    val previewPage: Int = 0,
+    val preview: Bitmap? = null,
+    val message: String? = null,
+    /** A printer that was just added, until the screen has reacted to it. */
+    val added: String? = null,
+    val wallpaperColors: Boolean = false,
+) {
+    val printer get() = printers.firstOrNull { it.key == selected }
+    val pages get() = parsePageRange(range, pageCount)
+}
+
+class MainViewModel(private val app: Application) : AndroidViewModel(app) {
+    val state = MutableStateFlow(UiState(options = Settings.load(app), wallpaperColors = Settings.wallpaperColors(app)))
+    private val documentLock = Mutex()
+    private var files: ImportedFiles? = null
+    private var document: Document? = null
+    private var previewJob: Job? = null
+    private var discovery: NetworkDiscovery? = null
+
+    private val usbReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = refreshPrinters()
+    }
+
+    init {
+        if (PrintJobs.isIdle()) ImportedFiles.clear(app)
+        app.registerReceiver(usbReceiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED).apply {
+            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
+        })
+    }
+
+    override fun onCleared() {
+        stopDiscovery()
+        app.unregisterReceiver(usbReceiver)
+        document?.close()
+        if (PrintJobs.isIdle()) files?.delete()
+    }
+
+    fun startDiscovery() {
+        if (discovery != null) return
+        discovery = NetworkDiscovery(app) { found ->
+            state.update { s -> s.copy(nearby = found.filter { new -> s.printers.none { it.key == new.key } }) }
+        }.also { it.start() }
+    }
+
+    fun stopDiscovery() {
+        discovery?.stop()
+        discovery = null
+    }
+
+    fun refreshPrinters() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val printers = loadPrinters()
+            // Ask printers we may already talk to what they are.
+            for (printer in printers) {
+                if (printer.permitted && printer.deviceId == null && printer.link is Link.Usb && PrintJobs.isIdle()) identify(printer, false)
+            }
+        }
+    }
+
+    private fun loadPrinters(select: String? = null): List<Printer> {
+        val printers = Printers.list(app)
+        val drivers = Catalog.drivers(app)
+        state.update { s ->
+            val wanted = select ?: s.selected
+            val keep = wanted?.takeIf { key -> printers.any { it.key == key } || (BuildConfig.DEBUG && key == FILE_PRINTER) }
+            s.copy(
+                printers = printers,
+                selected = keep ?: printers.firstOrNull()?.key,
+                nearby = s.nearby.filter { new -> printers.none { it.key == new.key } },
+                models = drivers.models,
+            ).suitOptions(drivers)
+        }
+        return printers
+    }
+
+    /** Offers what the printer's driver can do, and drops choices that it cannot. */
+    private fun UiState.suitOptions(drivers: Drivers): UiState {
+        val driver = printer?.driver ?: DriverChoice(Driver.HBP).takeIf { selected == FILE_PRINTER }
+        val trays = drivers.trays(driver)
+        val types = drivers.mediaTypes(driver)
+        return copy(
+            trays = trays, mediaTypes = types,
+            options = options.copy(
+                tray = options.tray.takeIf { it in trays } ?: Tray.AUTO,
+                mediaType = options.mediaType.takeIf { it in types } ?: MediaType.PLAIN,
+            ),
+        )
+    }
+
+    fun identify(printer: Printer, askPermission: Boolean = true) = viewModelScope.launch(Dispatchers.IO) {
+        val device = (printer.link as? Link.Usb)?.device ?: return@launch
+        val error = try {
+            if (askPermission && !UsbPrinters.ensurePermission(app, device)) "No permission to use the printer"
+            else {
+                UsbPrinters.identify(app, device)
+                null
+            }
+        } catch (e: Exception) {
+            e.message
+        }
+        loadPrinters()
+        if (error != null) state.update { it.copy(message = error) }
+    }
+
+    fun select(key: String) {
+        viewModelScope.launch(Dispatchers.IO) { loadPrinters(select = key) }
+    }
+
+    fun setDriver(printer: Printer, driver: DriverChoice?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            Printers.setDriver(app, printer.key, driver)
+            loadPrinters()
+        }
+    }
+
+    fun addNearby(printer: NetworkPrinter) {
+        viewModelScope.launch(Dispatchers.IO) {
+            NetworkPrinters.save(app, printer)
+            loadPrinters(select = printer.key)
+            state.update { it.copy(added = printer.key) }
+        }
+    }
+
+    fun addAddress(address: String) {
+        state.update { it.copy(contacting = true, message = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val printer = NetworkPrinters.fromAddress(app, address)
+                NetworkPrinters.save(app, printer)
+                loadPrinters(select = printer.key)
+                state.update { it.copy(added = printer.key) }
+            } catch (e: Exception) {
+                state.update { it.copy(message = e.message) }
+            }
+            state.update { it.copy(contacting = false) }
+        }
+    }
+
+    fun forget(printer: Printer) {
+        viewModelScope.launch(Dispatchers.IO) {
+            NetworkPrinters.forget(app, printer.key)
+            loadPrinters()
+        }
+    }
+
+    fun setOptions(options: PrintOptions) {
+        val redraw = options.paper != state.value.options.paper
+        Settings.save(app, options)
+        state.update { it.copy(options = options) }
+        if (redraw) drawPreview()
+    }
+
+    fun setFit(fit: Boolean) {
+        state.update { it.copy(fit = fit) }
+        drawPreview()
+    }
+
+    fun setRange(range: String) = state.update { it.copy(range = range) }
+    fun clearAdded() = state.update { it.copy(added = null) }
+
+    fun setWallpaperColors(on: Boolean) {
+        Settings.setWallpaperColors(app, on)
+        state.update { it.copy(wallpaperColors = on) }
+    }
+
+    fun clearMessage() = state.update { it.copy(message = null) }
+
+    fun showPage(page: Int) {
+        state.update { it.copy(previewPage = page.coerceIn(0, maxOf(0, it.pageCount - 1))) }
+        drawPreview()
+    }
+
+    fun open(uris: List<Uri>) {
+        if (uris.isEmpty()) return
+        viewModelScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                try {
+                    val imported = ImportedFiles.import(app, uris)
+                    val opened = try {
+                        imported.open().also { it.size(0) }
+                    } catch (e: Throwable) {
+                        imported.delete()
+                        throw e
+                    }
+                    documentLock.withLock {
+                        document?.close()
+                        // A job may still be reading the old files; those are cleared on the next start.
+                        if (PrintJobs.isIdle()) files?.delete()
+                        files = imported
+                        document = opened
+                    }
+                    state.update {
+                        it.copy(documentName = imported.name, pageCount = opened.pageCount, previewPage = 0, preview = null, range = "")
+                    }
+                    null
+                } catch (e: Exception) {
+                    "Cannot open this file: ${e.message}"
+                }
+            }
+            if (error != null) state.update { it.copy(message = error) } else drawPreview()
+        }
+    }
+
+    private fun drawPreview() {
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch(Dispatchers.IO) {
+            documentLock.withLock {
+                val document = document ?: return@withLock
+                val s = state.value
+                val bitmap = runCatching { Layout.preview(document, s.previewPage, s.options.paper, s.fit, 720) }
+                state.update { it.copy(preview = bitmap.getOrNull(), message = bitmap.exceptionOrNull()?.message ?: it.message) }
+            }
+        }
+    }
+
+    fun print() {
+        val s = state.value
+        val files = files ?: return
+        submit(s.selected ?: return, s.options.copy(jobName = files.name), s.pages, s.preview) { files.open() }
+    }
+
+    /** Uses the last options, but a what was chosen for one printer may not exist in another. */
+    fun printTestPage(key: String) {
+        val s = state.value
+        val printer = s.printers.firstOrNull { it.key == key }
+        val options = s.options.copy(
+            jobName = "potg test page", copies = 1, duplex = Duplex.NONE, tray = Tray.AUTO, mediaType = MediaType.PLAIN,
+        )
+        val lines = listOf(
+            printer?.name ?: "File",
+            "Driver: ${printer?.driver?.label ?: Driver.HBP.label}",
+            "Paper: ${options.paper.label}, ${options.dpi} dpi, ${options.halftone.name.lowercase()} halftone",
+        )
+        viewModelScope.launch {
+            val preview = withContext(Dispatchers.IO) {
+                TestPage(options.paper, lines).use { page -> runCatching { Layout.preview(page, 0, options.paper, s.fit, 720) }.getOrNull() }
+            }
+            submit(key, options, null, preview) { TestPage(options.paper, lines) }
+        }
+    }
+
+    private fun submit(key: String, options: PrintOptions, pages: List<Int>?, preview: Bitmap?, document: () -> Document) {
+        val s = state.value
+        val printer = s.printers.firstOrNull { it.key == key }
+        viewModelScope.launch {
+            // The foreground service may only start once we have access to the printer.
+            val device = (printer?.link as? Link.Usb)?.device
+            if (device != null && !withContext(Dispatchers.IO) { UsbPrinters.ensurePermission(app, device) }) {
+                state.update { it.copy(message = "No permission to use the printer") }
+                return@launch
+            }
+            PrintJobs.submit(app, key, options, s.fit, pages, OwnJob(printer?.name ?: "File", preview), document = document)
+            if (printer != null) PrintJobService.start(app)
+        }
+    }
+}

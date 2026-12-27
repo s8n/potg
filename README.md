@@ -60,7 +60,7 @@ For a signed release, put `storeFile`, `storePassword`, `keyAlias` and `keyPassw
 ## Code
 
 - `core` is plain Kotlin without Android: device ID parsing, driver choice, encoders and the IPP client.
-- `app` has the USB (`Usb.kt`) and network (`Network.kt`) connections, page rendering (`Documents.kt`), the job queue (`PrintJobs.kt`), the Android print service (`PotgPrintService.kt`) and the user interface.
+- `app` has the USB (`Usb.kt`) and network (`Network.kt`) connections, page rendering (`Documents.kt`), the job queue (`PrintJobs.kt`), the Android print service (`PotgPrintService.kt`) and the user interface. `App.kt` switches between the screens, and `MainViewModel.kt` holds their state.
 
 - `app/src/main/cpp` has Gutenprint 5.3.5 and foo2zjs. Each driver is built as a separate program that reads pages and writes printer data, so a crash in one only ends the job. Android only installs native files named `lib*.so`, hence their names.
 - `app/src/main/assets` has Gutenprint's data and the lists of models. `tools/foo2zjs-table.py` makes the foo2zjs list from its source tree.
@@ -93,4 +93,5 @@ GPL-3.0-or-later; see [LICENSE](LICENSE). It includes or builds on:
 - brlaser, copyright 2013 Peter De Wachter, GPL-2.0-or-later (the HBP encoder is a port of it)
 - Gutenprint, GPL-2.0-or-later; see [AUTHORS](app/src/main/cpp/gutenprint/AUTHORS)
 - foo2zjs by Rick Richardson, GPL-2.0-or-later
+- the typeface [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the SIL Open Font License 1.1; see [its licence](app/src/main/assets/licenses/SchibstedGrotesk-OFL.txt)
 - JBIG-KIT by Markus Kuhn, GPL-2.0-or-later (part of foo2zjs)

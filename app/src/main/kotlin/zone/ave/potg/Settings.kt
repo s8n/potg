@@ -21,6 +21,10 @@ object Settings {
     fun tonerSave(context: Context) = prefs(context).getBoolean("tonerSave", false)
     fun halftone(context: Context) = if (prefs(context).getBoolean("dots", false)) Halftone.DOTS else Halftone.DIFFUSION
 
+    /** Whether to take the app's colours from the wallpaper, on Android 12 and later. */
+    fun wallpaperColors(context: Context) = prefs(context).getBoolean("wallpaperColors", false)
+    fun setWallpaperColors(context: Context, on: Boolean) = prefs(context).edit { putBoolean("wallpaperColors", on) }
+
     fun load(context: Context) = prefs(context).run {
         PrintOptions(
             paper = paper(context),

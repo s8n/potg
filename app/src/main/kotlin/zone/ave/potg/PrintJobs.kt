@@ -2,6 +2,7 @@
 package zone.ave.potg
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.util.Log
 import java.io.File
 import java.io.IOException
@@ -30,13 +31,21 @@ import zone.ave.potg.core.pickResolution
 /** The key of a pretend printer in debug builds that writes its data to files/output.prn. */
 const val FILE_PRINTER = "file"
 
+/** What the app shows about a job that was started in it, rather than from Android's print dialog. */
+class OwnJob(val printer: String, val preview: Bitmap?)
+
 data class JobState(
     val id: Int,
     val name: String,
     val page: Int = 0,
     val pages: Int = 0,
+    /** How many pages have been sent completely. */
+    val sent: Int = 0,
     val status: String? = null,
+    /** The printer has stopped taking data, and [status] says why. */
+    val stalled: Boolean = false,
     val result: Result? = null,
+    val own: OwnJob? = null,
 ) {
     enum class Result { DONE, FAILED, CANCELLED }
 }
@@ -50,6 +59,7 @@ object PrintJobs {
         val fit: Boolean,
         /** Pages to print, or null for all of them. */
         val pages: List<Int>?,
+        val own: OwnJob?,
         val document: () -> Document,
         val onFinished: (JobState) -> Unit,
     ) {
@@ -72,13 +82,14 @@ object PrintJobs {
         options: PrintOptions,
         fit: Boolean,
         pages: List<Int>?,
+        own: OwnJob? = null,
         onFinished: (JobState) -> Unit = {},
         document: () -> Document,
     ): Job {
-        val job = Job(nextId++, printerKey, options, fit, pages, document, onFinished)
+        val job = Job(nextId++, printerKey, options, fit, pages, own, document, onFinished)
         jobs[job.id] = job
         val app = context.applicationContext
-        if (jobs.size == 1) mutableState.value = JobState(job.id, options.jobName, status = "Starting")
+        if (jobs.size == 1) mutableState.value = JobState(job.id, options.jobName, status = "Starting", own = job.own)
         executor.execute { run(app, job) }
         return job
     }
@@ -94,7 +105,7 @@ object PrintJobs {
     fun dismiss() = mutableState.update { if (it?.result != null) null else it }
 
     private fun run(context: Context, job: Job) {
-        mutableState.value = JobState(job.id, job.options.jobName, status = "Starting")
+        mutableState.value = JobState(job.id, job.options.jobName, status = "Starting", own = job.own)
         val (result, message) = try {
             print(context, job)
             JobState.Result.DONE to null
@@ -107,7 +118,7 @@ object PrintJobs {
             Log.w("potg", "Print job failed", e)
             JobState.Result.FAILED to "Not enough memory. Try a lower quality."
         }
-        val finished = mutableState.value!!.copy(status = message, result = result)
+        val finished = mutableState.value!!.copy(status = message, stalled = false, result = result)
         synchronized(this) { jobs.remove(job.id) }
         mutableState.value = finished
         job.onFinished(finished)
@@ -117,10 +128,11 @@ object PrintJobs {
         val stopped = { job.stop.get() }
         val onPage = { done: Int, total: Int ->
             mutableState.update {
-                it!!.copy(page = minOf(done + 1, total), pages = total, status = if (done == total) "Waiting for the printer" else null)
+                it!!.copy(page = minOf(done + 1, total), pages = total, sent = done, status = if (done == total) "Waiting for the printer" else null)
             }
         }
         val onStatus = { text: String? -> mutableState.update { it!!.copy(status = text?.ifEmpty { null }) } }
+        val onStall = { text: String? -> mutableState.update { it!!.copy(status = text, stalled = text != null) } }
 
         BitmapSource(job.document(), job.options.paper, job.fit).use { source ->
             val pages = job.pages ?: List(source.pageCount) { it }
@@ -140,7 +152,7 @@ object PrintJobs {
                     }
                     printer = UsbPrinters.identify(context, link.device) ?: throw IOException("The printer is not connected")
                     val driver = driverOf(printer)
-                    UsbPrinters.connect(context, link.device, driver.driver == Driver.IPP, stopped, onStatus).use { connection ->
+                    UsbPrinters.connect(context, link.device, driver.driver == Driver.IPP, stopped, onStall).use { connection ->
                         if (driver.driver == Driver.IPP) {
                             IppPrinter(IppClient(connection.input, connection.output))
                                 .print(source, pages, job.options, stopped, onPage, onStatus)
@@ -157,13 +169,13 @@ object PrintJobs {
                     val driver = driverOf(printer)
                     onStatus("Connecting")
                     if (driver.driver == Driver.IPP) {
-                        connect(context, link.printer) { NetworkPrinters.openIpp(context, it, stopped, onStatus) }.use { (_, client) ->
+                        connect(context, link.printer) { NetworkPrinters.openIpp(context, it, stopped, onStall) }.use { (_, client) ->
                             IppPrinter(client).print(source, pages, job.options, stopped, onPage, onStatus)
                         }
                     } else {
                         // Before connecting, as this may find that the options do not suit the printer.
                         val encoder = rawEncoder(context, driver, job.options, printer)
-                        connect(context, link.printer) { NetworkPrinters.openRaw(it, stopped, onStatus) }.use { connection ->
+                        connect(context, link.printer) { NetworkPrinters.openRaw(it, stopped, onStall) }.use { connection ->
                             RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
                         }
                     }
