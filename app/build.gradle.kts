@@ -13,6 +13,7 @@ val keystoreProps = Properties().apply {
 
 android {
     namespace = "zone.ave.potg"
+    ndkVersion = "28.2.13676358"
     compileSdk {
         version = release(37) { minorApiLevel = 1 }
     }
@@ -21,8 +22,11 @@ android {
         applicationId = "zone.ave.potg"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     signingConfigs {
@@ -48,6 +52,16 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
+    }
+    packaging {
+        // The drivers are programs, which can only be run if they are unpacked at installation.
+        jniLibs.useLegacyPackaging = true
     }
     buildFeatures {
         compose = true

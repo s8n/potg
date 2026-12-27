@@ -1,0 +1,507 @@
+P	0	A4	foo2hbpl2	-r1200x600 -g9920x7016 -p1 -m{m} -n1 -d{d} -s{s} -z0 -u 150x100 -l 150x100 -D0
+P	0	A5	foo2hbpl2	-r1200x600 -g6992x4960 -p3 -m{m} -n1 -d{d} -s{s} -z0 -u 168x100 -l 168x100 -D0
+P	0	LETTER	foo2hbpl2	-r1200x600 -g10200x6600 -p4 -m{m} -n1 -d{d} -s{s} -z0 -u 150x100 -l 150x100 -D0
+P	0	LEGAL	foo2hbpl2	-r1200x600 -g10200x8400 -p7 -m{m} -n1 -d{d} -s{s} -z0 -u 150x100 -l 150x100 -D0
+P	0	EXECUTIVE	foo2hbpl2	-r1200x600 -g8700x6300 -p5 -m{m} -n1 -d{d} -s{s} -z0 -u 150x100 -l 150x100 -D0
+P	0	DL	foo2hbpl2	-r1200x600 -g5200x5200 -p12 -m{m} -n1 -d{d} -s{s} -z0 -u 168x100 -l 168x100 -D0
+P	0	C5	foo2hbpl2	-r1200x600 -g7650x5408 -p11 -m{m} -n1 -d{d} -s{s} -z0 -u 150x100 -l 150x100 -D0
+T	0	PLAIN	1
+T	0	BOND	2
+T	0	RECYCLED	7
+T	0	ENVELOPE	6
+T	0	LABELS	5
+P	1	A4	foo2hbpl2	-r600x600 -g4960x7016 -p1 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -D0
+P	1	A5	foo2hbpl2	-r600x600 -g3496x4960 -p3 -m{m} -n1 -d{d} -s{s} -z0 -u 84x100 -l 84x100 -D0
+P	1	LETTER	foo2hbpl2	-r600x600 -g5100x6600 -p4 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -D0
+P	1	LEGAL	foo2hbpl2	-r600x600 -g5100x8400 -p7 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -D0
+P	1	EXECUTIVE	foo2hbpl2	-r600x600 -g4350x6300 -p5 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -D0
+P	1	DL	foo2hbpl2	-r600x600 -g2600x5200 -p12 -m{m} -n1 -d{d} -s{s} -z0 -u 84x100 -l 84x100 -D0
+P	1	C5	foo2hbpl2	-r600x600 -g3825x5408 -p11 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -D0
+T	1	PLAIN	1
+T	1	BOND	2
+T	1	RECYCLED	7
+T	1	ENVELOPE	6
+T	1	LABELS	5
+P	2	A4	foo2hp	-r600x600 -g4960x7016 -p9 -m{m} -n1 -d{d} -s{s} -b1 -u 88x84 -l 88x84 -O0,0,0,0 -D0
+P	2	A5	foo2hp	-r600x600 -g3496x4960 -p11 -m{m} -n1 -d{d} -s{s} -b1 -u 88x80 -l 88x80 -O0,0,0,0 -D0
+P	2	B5	foo2hp	-r600x600 -g4299x6070 -p13 -m{m} -n1 -d{d} -s{s} -b1 -u 86x83 -l 85x83 -O0,0,0,0 -D0
+P	2	LETTER	foo2hp	-r600x600 -g5100x6600 -p1 -m{m} -n1 -d{d} -s{s} -b1 -u 86x80 -l 86x80 -O0,0,0,0 -D0
+P	2	LEGAL	foo2hp	-r600x600 -g5100x8400 -p5 -m{m} -n1 -d{d} -s{s} -b1 -u 86x80 -l 86x80 -O0,0,0,0 -D0
+P	2	EXECUTIVE	foo2hp	-r600x600 -g4350x6300 -p7 -m{m} -n1 -d{d} -s{s} -b1 -u 87x78 -l 87x78 -O0,0,0,0 -D0
+P	2	DL	foo2hp	-r600x600 -g2600x5200 -p27 -m{m} -n1 -d{d} -s{s} -b1 -u 88x84 -l 88x84 -O0,0,0,0 -D0
+P	2	C5	foo2hp	-r600x600 -g3825x5408 -p28 -m{m} -n1 -d{d} -s{s} -b1 -u 85x80 -l 84x80 -O0,0,0,0 -D0
+S	2	AUTO	7
+S	2	TRAY1	4
+S	2	TRAY2	1
+S	2	TRAY3	2
+T	2	PLAIN	1
+T	2	THIN	258
+T	2	THICK	262
+T	2	THICKER	261
+T	2	BOND	260
+T	2	RECYCLED	516
+T	2	ENVELOPE	267
+T	2	LABELS	265
+T	2	TRANSPARENCY	2
+P	3	A4	foo2hp	-r600x600 -g4960x7016 -p9 -m{m} -n1 -d{d} -s{s} -b1 -u 88x84 -l 88x84 -O0,0,0,0 -D0
+P	3	A5	foo2hp	-r600x600 -g3496x4960 -p11 -m{m} -n1 -d{d} -s{s} -b1 -u 88x80 -l 88x80 -O0,0,0,0 -D0
+P	3	B5	foo2hp	-r600x600 -g4299x6070 -p13 -m{m} -n1 -d{d} -s{s} -b1 -u 86x83 -l 85x83 -O0,0,0,0 -D0
+P	3	LETTER	foo2hp	-r600x600 -g5100x6600 -p1 -m{m} -n1 -d{d} -s{s} -b1 -u 86x80 -l 86x80 -O0,0,0,0 -D0
+P	3	LEGAL	foo2hp	-r600x600 -g5100x8400 -p5 -m{m} -n1 -d{d} -s{s} -b1 -u 86x80 -l 86x80 -O0,0,0,0 -D0
+P	3	EXECUTIVE	foo2hp	-r600x600 -g4350x6300 -p7 -m{m} -n1 -d{d} -s{s} -b1 -u 87x78 -l 87x78 -O0,0,0,0 -D0
+P	3	DL	foo2hp	-r600x600 -g2600x5200 -p27 -m{m} -n1 -d{d} -s{s} -b1 -u 88x84 -l 88x84 -O0,0,0,0 -D0
+P	3	C5	foo2hp	-r600x600 -g3825x5408 -p28 -m{m} -n1 -d{d} -s{s} -b1 -u 85x80 -l 84x80 -O0,0,0,0 -D0
+S	3	AUTO	7
+S	3	TRAY1	4
+S	3	TRAY2	1
+S	3	TRAY3	2
+T	3	PLAIN	1
+T	3	THIN	258
+T	3	THICK	262
+T	3	THICKER	261
+T	3	BOND	260
+T	3	RECYCLED	516
+T	3	ENVELOPE	267
+T	3	LABELS	265
+T	3	TRANSPARENCY	2
+P	4	A4	foo2zjs	-r600x600 -g4960x7016 -p9 -m{m} -n1 -d{d} -s{s} -z0 -u 112x100 -l 112x100 -T3 -P -D0
+P	4	A5	foo2zjs	-r600x600 -g3496x4960 -p11 -m{m} -n1 -d{d} -s{s} -z0 -u 100x100 -l 100x100 -T3 -P -D0
+P	4	B5	foo2zjs	-r600x600 -g4299x6070 -p13 -m{m} -n1 -d{d} -s{s} -z0 -u 103x107 -l 103x107 -T3 -P -D0
+P	4	LETTER	foo2zjs	-r600x600 -g5100x6600 -p1 -m{m} -n1 -d{d} -s{s} -z0 -u 102x102 -l 102x106 -T3 -P -D0
+P	4	LEGAL	foo2zjs	-r600x600 -g5100x8400 -p5 -m{m} -n1 -d{d} -s{s} -z0 -u 102x102 -l 102x106 -T3 -P -D0
+P	4	EXECUTIVE	foo2zjs	-r600x600 -g4350x6300 -p7 -m{m} -n1 -d{d} -s{s} -z0 -u 103x102 -l 103x102 -T3 -P -D0
+P	4	DL	foo2zjs	-r600x600 -g2600x5200 -p27 -m{m} -n1 -d{d} -s{s} -z0 -u 88x84 -l 88x84 -T3 -P -D0
+P	4	C5	foo2zjs	-r600x600 -g3825x5408 -p28 -m{m} -n1 -d{d} -s{s} -z0 -u 85x80 -l 84x80 -T3 -P -D0
+S	4	AUTO	7
+S	4	TRAY1	1
+S	4	TRAY2	2
+S	4	MANUAL	4
+T	4	PLAIN	1
+T	4	THICK	261
+T	4	ENVELOPE	257
+T	4	LABELS	263
+T	4	TRANSPARENCY	2
+P	5	A4	foo2zjs	-r600x600 -g4960x7016 -p9 -m{m} -n1 -d{d} -s{s} -z1 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	5	A5	foo2zjs	-r600x600 -g3496x4960 -p11 -m{m} -n1 -d{d} -s{s} -z1 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	5	A6	foo2zjs	-r600x600 -g2478x3498 -p262 -m{m} -n1 -d{d} -s{s} -z1 -u 87x78 -l 86x78 -L 0 -T3 -P -D0
+P	5	B5	foo2zjs	-r600x600 -g4299x6070 -p13 -m{m} -n1 -d{d} -s{s} -z1 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	5	LETTER	foo2zjs	-r600x600 -g5100x6600 -p1 -m{m} -n1 -d{d} -s{s} -z1 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	5	LEGAL	foo2zjs	-r600x600 -g5100x8400 -p5 -m{m} -n1 -d{d} -s{s} -z1 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	5	EXECUTIVE	foo2zjs	-r600x600 -g4350x6300 -p7 -m{m} -n1 -d{d} -s{s} -z1 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	5	DL	foo2zjs	-r600x600 -g2600x5200 -p27 -m{m} -n1 -d{d} -s{s} -z1 -u 88x84 -l 88x84 -L 0 -T3 -P -D0
+P	5	C5	foo2zjs	-r600x600 -g3825x5408 -p28 -m{m} -n1 -d{d} -s{s} -z1 -u 85x80 -l 84x80 -L 0 -T3 -P -D0
+S	5	AUTO	7
+S	5	TRAY1	1
+S	5	TRAY2	2
+S	5	MANUAL	4
+T	5	PLAIN	1
+T	5	THIN	258
+T	5	THICK	262
+T	5	BOND	260
+T	5	RECYCLED	516
+T	5	ENVELOPE	267
+T	5	LABELS	263
+T	5	TRANSPARENCY	2
+P	6	A4	foo2xqx	-r600x600 -g4960x7016 -p9 -m{m} -n1 -d{d} -s{s} -u 88x84 -l 88x84 -T3 -D0
+P	6	A5	foo2xqx	-r600x600 -g3496x4960 -p11 -m{m} -n1 -d{d} -s{s} -u 96x96 -l 96x96 -T3 -D0
+P	6	B5	foo2xqx	-r600x600 -g4299x6070 -p13 -m{m} -n1 -d{d} -s{s} -u 96x96 -l 96x96 -T3 -D0
+P	6	LETTER	foo2xqx	-r600x600 -g5100x6600 -p1 -m{m} -n1 -d{d} -s{s} -u 88x84 -l 88x84 -T3 -D0
+P	6	LEGAL	foo2xqx	-r600x600 -g5100x8400 -p5 -m{m} -n1 -d{d} -s{s} -u 88x96 -l 88x96 -T3 -D0
+P	6	EXECUTIVE	foo2xqx	-r600x600 -g4350x6300 -p7 -m{m} -n1 -d{d} -s{s} -u 96x96 -l 96x96 -T3 -D0
+P	6	DL	foo2xqx	-r600x600 -g2600x5200 -p27 -m{m} -n1 -d{d} -s{s} -u 88x84 -l 88x84 -T3 -D0
+P	6	C5	foo2xqx	-r600x600 -g3825x5408 -p28 -m{m} -n1 -d{d} -s{s} -u 85x80 -l 84x80 -T3 -D0
+S	6	AUTO	7
+S	6	TRAY1	1
+S	6	MANUAL	4
+T	6	PLAIN	1
+T	6	THIN	258
+T	6	THICK	262
+T	6	THICKER	261
+T	6	BOND	260
+T	6	RECYCLED	516
+T	6	ENVELOPE	267
+T	6	LABELS	265
+T	6	TRANSPARENCY	2
+P	7	A4	foo2xqx	-r1200x600 -g9920x7016 -p9 -m{m} -n1 -d{d} -s{s} -u 176x84 -l 176x84 -T3 -D0
+P	7	A5	foo2xqx	-r1200x600 -g6992x4960 -p11 -m{m} -n1 -d{d} -s{s} -u 192x96 -l 192x96 -T3 -D0
+P	7	B5	foo2xqx	-r1200x600 -g8598x6070 -p13 -m{m} -n1 -d{d} -s{s} -u 192x96 -l 192x96 -T3 -D0
+P	7	LETTER	foo2xqx	-r1200x600 -g10200x6600 -p1 -m{m} -n1 -d{d} -s{s} -u 177x84 -l 177x84 -T3 -D0
+P	7	LEGAL	foo2xqx	-r1200x600 -g10200x8400 -p5 -m{m} -n1 -d{d} -s{s} -u 177x96 -l 177x96 -T3 -D0
+P	7	EXECUTIVE	foo2xqx	-r1200x600 -g8700x6300 -p7 -m{m} -n1 -d{d} -s{s} -u 192x96 -l 192x96 -T3 -D0
+P	7	DL	foo2xqx	-r1200x600 -g5200x5200 -p27 -m{m} -n1 -d{d} -s{s} -u 176x84 -l 176x84 -T3 -D0
+P	7	C5	foo2xqx	-r1200x600 -g7650x5408 -p28 -m{m} -n1 -d{d} -s{s} -u 170x80 -l 169x80 -T3 -D0
+S	7	AUTO	7
+S	7	TRAY1	1
+S	7	MANUAL	4
+T	7	PLAIN	1
+T	7	THIN	258
+T	7	THICK	262
+T	7	THICKER	261
+T	7	BOND	260
+T	7	RECYCLED	516
+T	7	ENVELOPE	267
+T	7	LABELS	265
+T	7	TRANSPARENCY	2
+P	8	A4	foo2zjs	-r600x600 -g4960x7016 -p9 -m{m} -n1 -d{d} -s{s} -z3 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	8	A5	foo2zjs	-r600x600 -g3496x4960 -p11 -m{m} -n1 -d{d} -s{s} -z3 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	8	A6	foo2zjs	-r600x600 -g2478x3498 -p70 -m{m} -n1 -d{d} -s{s} -z3 -u 87x78 -l 86x78 -L 0 -T3 -P -D0
+P	8	B5	foo2zjs	-r600x600 -g4299x6070 -p13 -m{m} -n1 -d{d} -s{s} -z3 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	8	LETTER	foo2zjs	-r600x600 -g5100x6600 -p1 -m{m} -n1 -d{d} -s{s} -z3 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	8	LEGAL	foo2zjs	-r600x600 -g5100x8400 -p5 -m{m} -n1 -d{d} -s{s} -z3 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	8	EXECUTIVE	foo2zjs	-r600x600 -g4350x6300 -p7 -m{m} -n1 -d{d} -s{s} -z3 -u 96x96 -l 96x96 -L 0 -T3 -P -D0
+P	8	DL	foo2zjs	-r600x600 -g2600x5200 -p27 -m{m} -n1 -d{d} -s{s} -z3 -u 88x84 -l 88x84 -L 0 -T3 -P -D0
+P	8	C5	foo2zjs	-r600x600 -g3825x5408 -p28 -m{m} -n1 -d{d} -s{s} -z3 -u 85x80 -l 84x80 -L 0 -T3 -P -D0
+S	8	AUTO	7
+S	8	TRAY1	1
+S	8	TRAY2	2
+S	8	MANUAL	4
+T	8	PLAIN	1
+T	8	THIN	258
+T	8	THICK	262
+T	8	THICKER	283
+T	8	BOND	260
+T	8	RECYCLED	516
+T	8	ENVELOPE	267
+T	8	LABELS	265
+T	8	TRANSPARENCY	2
+P	9	A4	foo2zjs	-r1200x600 -g9920x7016 -p9 -m{m} -n1 -d{d} -s{s} -z2 -u 192x96 -l 192x96 -L 0 -T3 -P -D0
+P	9	A5	foo2zjs	-r1200x600 -g6992x4960 -p11 -m{m} -n1 -d{d} -s{s} -z2 -u 192x96 -l 192x96 -L 0 -T3 -P -D0
+P	9	A6	foo2zjs	-r1200x600 -g4956x3498 -p70 -m{m} -n1 -d{d} -s{s} -z2 -u 174x78 -l 173x78 -L 0 -T3 -P -D0
+P	9	B5	foo2zjs	-r1200x600 -g8598x6070 -p13 -m{m} -n1 -d{d} -s{s} -z2 -u 192x96 -l 192x96 -L 0 -T3 -P -D0
+P	9	LETTER	foo2zjs	-r1200x600 -g10200x6600 -p1 -m{m} -n1 -d{d} -s{s} -z2 -u 192x96 -l 192x96 -L 0 -T3 -P -D0
+P	9	LEGAL	foo2zjs	-r1200x600 -g10200x8400 -p5 -m{m} -n1 -d{d} -s{s} -z2 -u 192x96 -l 192x96 -L 0 -T3 -P -D0
+P	9	EXECUTIVE	foo2zjs	-r1200x600 -g8700x6300 -p7 -m{m} -n1 -d{d} -s{s} -z2 -u 192x96 -l 192x96 -L 0 -T3 -P -D0
+P	9	DL	foo2zjs	-r1200x600 -g5200x5200 -p27 -m{m} -n1 -d{d} -s{s} -z2 -u 176x84 -l 176x84 -L 0 -T3 -P -D0
+P	9	C5	foo2zjs	-r1200x600 -g7650x5408 -p28 -m{m} -n1 -d{d} -s{s} -z2 -u 170x80 -l 169x80 -L 0 -T3 -P -D0
+S	9	AUTO	7
+S	9	TRAY1	1
+S	9	TRAY2	2
+S	9	MANUAL	4
+T	9	PLAIN	1
+T	9	THIN	258
+T	9	THICK	262
+T	9	THICKER	283
+T	9	BOND	260
+T	9	RECYCLED	516
+T	9	ENVELOPE	267
+T	9	LABELS	265
+T	9	TRANSPARENCY	2
+P	10	A4	foo2lava	-r600x600 -g4960x7016 -p26 -m{m} -n1 -d{d} -s{s} -z2 -u 104x100 -l 104x100 -D0
+P	10	A5	foo2lava	-r600x600 -g3496x4960 -p25 -m{m} -n1 -d{d} -s{s} -z2 -u 108x112 -l 108x112 -D0
+P	10	LETTER	foo2lava	-r600x600 -g5100x6600 -p2 -m{m} -n1 -d{d} -s{s} -z2 -u 102x100 -l 102x100 -D0
+P	10	LEGAL	foo2lava	-r600x600 -g5100x8400 -p3 -m{m} -n1 -d{d} -s{s} -z2 -u 102x104 -l 102x104 -D0
+P	10	EXECUTIVE	foo2lava	-r600x600 -g4350x6300 -p1 -m{m} -n1 -d{d} -s{s} -z2 -u 103x110 -l 103x110 -D0
+P	10	DL	foo2lava	-r600x600 -g2600x5200 -p90 -m{m} -n1 -d{d} -s{s} -z2 -u 108x104 -l 108x104 -D0
+P	10	C5	foo2lava	-r600x600 -g3825x5408 -p91 -m{m} -n1 -d{d} -s{s} -z2 -u 105x112 -l 104x112 -D0
+S	10	AUTO	255
+S	10	TRAY1	1
+S	10	TRAY2	4
+T	10	PLAIN	0
+T	10	THICK	20
+T	10	RECYCLED	27
+T	10	ENVELOPE	22
+T	10	LABELS	26
+T	10	TRANSPARENCY	4
+P	11	A4	foo2zjs	-r600x600 -g4960x7016 -p9 -m{m} -n1 -d{d} -s{s} -z0 -u 100x100 -l 100x100 -T3 -D0
+P	11	A5	foo2zjs	-r600x600 -g3496x4960 -p11 -m{m} -n1 -d{d} -s{s} -z0 -u 100x100 -l 100x100 -T3 -D0
+P	11	B5	foo2zjs	-r600x600 -g4299x6070 -p13 -m{m} -n1 -d{d} -s{s} -z0 -u 103x107 -l 103x107 -T3 -D0
+P	11	LETTER	foo2zjs	-r600x600 -g5100x6600 -p1 -m{m} -n1 -d{d} -s{s} -z0 -u 102x102 -l 102x106 -T3 -D0
+P	11	LEGAL	foo2zjs	-r600x600 -g5100x8400 -p5 -m{m} -n1 -d{d} -s{s} -z0 -u 102x102 -l 102x106 -T3 -D0
+P	11	EXECUTIVE	foo2zjs	-r600x600 -g4350x6300 -p7 -m{m} -n1 -d{d} -s{s} -z0 -u 103x102 -l 103x102 -T3 -D0
+P	11	DL	foo2zjs	-r600x600 -g2600x5200 -p27 -m{m} -n1 -d{d} -s{s} -z0 -u 88x84 -l 88x84 -T3 -D0
+P	11	C5	foo2zjs	-r600x600 -g3825x5408 -p28 -m{m} -n1 -d{d} -s{s} -z0 -u 85x80 -l 84x80 -T3 -D0
+S	11	AUTO	7
+S	11	TRAY2	3
+S	11	MANUAL	4
+T	11	PLAIN	1
+T	11	THICK	261
+T	11	ENVELOPE	257
+T	11	LABELS	263
+T	11	TRANSPARENCY	2
+P	12	A4	foo2lava	-r600x600 -g4960x7016 -piso_a4_210x297mm -mplain -n1 -d{d} -s{s} -z1 -u 104x100 -l 104x100 -D0
+P	12	A5	foo2lava	-r600x600 -g3496x4960 -piso_a5_148x210mm -mplain -n1 -d{d} -s{s} -z1 -u 108x112 -l 108x112 -D0
+P	12	LETTER	foo2lava	-r600x600 -g5100x6600 -pna_letter_8.5x11in -mplain -n1 -d{d} -s{s} -z1 -u 102x100 -l 102x100 -D0
+P	12	LEGAL	foo2lava	-r600x600 -g5100x8400 -pna_legal_8.5x14in -mplain -n1 -d{d} -s{s} -z1 -u 102x104 -l 102x104 -D0
+P	12	EXECUTIVE	foo2lava	-r600x600 -g4350x6300 -pna_executive_7.25x10.5in -mplain -n1 -d{d} -s{s} -z1 -u 103x110 -l 103x110 -D0
+P	12	DL	foo2lava	-r600x600 -g2600x5200 -piso_dl_110x220mm -mplain -n1 -d{d} -s{s} -z1 -u 108x104 -l 108x104 -D0
+P	12	C5	foo2lava	-r600x600 -g3825x5408 -piso_c5_162x229mm -mplain -n1 -d{d} -s{s} -z1 -u 105x112 -l 104x112 -D0
+S	12	AUTO	255
+S	12	TRAY1	1
+S	12	TRAY2	4
+P	13	A4	foo2lava	-r600x600 -g4960x7016 -p26 -m{m} -n1 -d{d} -s{s} -z0 -u 104x100 -l 104x100 -D0
+P	13	A5	foo2lava	-r600x600 -g3496x4960 -p25 -m{m} -n1 -d{d} -s{s} -z0 -u 108x112 -l 108x112 -D0
+P	13	LETTER	foo2lava	-r600x600 -g5100x6600 -p2 -m{m} -n1 -d{d} -s{s} -z0 -u 102x100 -l 102x100 -D0
+P	13	LEGAL	foo2lava	-r600x600 -g5100x8400 -p3 -m{m} -n1 -d{d} -s{s} -z0 -u 102x104 -l 102x104 -D0
+P	13	EXECUTIVE	foo2lava	-r600x600 -g4350x6300 -p1 -m{m} -n1 -d{d} -s{s} -z0 -u 103x110 -l 103x110 -D0
+P	13	DL	foo2lava	-r600x600 -g2600x5200 -p90 -m{m} -n1 -d{d} -s{s} -z0 -u 108x104 -l 108x104 -D0
+P	13	C5	foo2lava	-r600x600 -g3825x5408 -p91 -m{m} -n1 -d{d} -s{s} -z0 -u 105x112 -l 104x112 -D0
+S	13	AUTO	255
+S	13	TRAY1	1
+S	13	TRAY2	4
+T	13	PLAIN	0
+T	13	THICK	20
+T	13	RECYCLED	27
+T	13	ENVELOPE	22
+T	13	LABELS	26
+T	13	TRANSPARENCY	4
+P	14	A4	foo2slx	-r600x600 -g4960x7016 -p2 -m{m} -n1 -d{d} -s{s} -z0 -u 100x100 -l 100x100 -D0
+P	14	B5	foo2slx	-r600x600 -g4299x6070 -p4 -m{m} -n1 -d{d} -s{s} -z0 -u 103x107 -l 103x107 -D0
+P	14	LETTER	foo2slx	-r600x600 -g5100x6600 -p6 -m{m} -n1 -d{d} -s{s} -z0 -u 102x102 -l 102x106 -D0
+P	14	LEGAL	foo2slx	-r600x600 -g5100x8400 -p9 -m{m} -n1 -d{d} -s{s} -z0 -u 102x102 -l 102x106 -D0
+P	14	EXECUTIVE	foo2slx	-r600x600 -g4350x6300 -p8 -m{m} -n1 -d{d} -s{s} -z0 -u 103x102 -l 103x102 -D0
+P	14	DL	foo2slx	-r600x600 -g2600x5200 -p11 -m{m} -n1 -d{d} -s{s} -z0 -u 88x84 -l 88x84 -D0
+S	14	AUTO	0
+T	14	PLAIN	0
+T	14	THIN	5
+T	14	THICK	3
+T	14	LABELS	2
+T	14	TRANSPARENCY	1
+P	15	A4	foo2zjs	-r600x600 -g4960x7016 -p9 -m{m} -n1 -d{d} -s{s} -z0 -u 100x100 -l 100x100 -T3 -D0
+P	15	A5	foo2zjs	-r600x600 -g3496x4960 -p11 -m{m} -n1 -d{d} -s{s} -z0 -u 100x100 -l 100x100 -T3 -D0
+P	15	B5	foo2zjs	-r600x600 -g4299x6070 -p13 -m{m} -n1 -d{d} -s{s} -z0 -u 103x107 -l 103x107 -T3 -D0
+P	15	LETTER	foo2zjs	-r600x600 -g5100x6600 -p1 -m{m} -n1 -d{d} -s{s} -z0 -u 102x102 -l 102x106 -T3 -D0
+P	15	LEGAL	foo2zjs	-r600x600 -g5100x8400 -p5 -m{m} -n1 -d{d} -s{s} -z0 -u 102x102 -l 102x106 -T3 -D0
+P	15	EXECUTIVE	foo2zjs	-r600x600 -g4350x6300 -p7 -m{m} -n1 -d{d} -s{s} -z0 -u 103x102 -l 103x102 -T3 -D0
+P	15	DL	foo2zjs	-r600x600 -g2600x5200 -p27 -m{m} -n1 -d{d} -s{s} -z0 -u 88x84 -l 88x84 -T3 -D0
+P	15	C5	foo2zjs	-r600x600 -g3825x5408 -p28 -m{m} -n1 -d{d} -s{s} -z0 -u 85x80 -l 84x80 -T3 -D0
+S	15	AUTO	7
+S	15	TRAY1	1
+S	15	TRAY2	3
+S	15	MANUAL	4
+T	15	PLAIN	1
+T	15	THICK	261
+T	15	ENVELOPE	257
+T	15	LABELS	263
+T	15	TRANSPARENCY	2
+P	16	A4	foo2zjs	-r1200x600 -g9920x7016 -p9 -m{m} -n1 -d{d} -s{s} -z0 -u 200x100 -l 200x100 -T3 -D0
+P	16	A5	foo2zjs	-r1200x600 -g6992x4960 -p11 -m{m} -n1 -d{d} -s{s} -z0 -u 200x100 -l 200x100 -T3 -D0
+P	16	B5	foo2zjs	-r1200x600 -g8598x6070 -p13 -m{m} -n1 -d{d} -s{s} -z0 -u 207x107 -l 207x107 -T3 -D0
+P	16	LETTER	foo2zjs	-r1200x600 -g10200x6600 -p1 -m{m} -n1 -d{d} -s{s} -z0 -u 204x102 -l 204x106 -T3 -D0
+P	16	LEGAL	foo2zjs	-r1200x600 -g10200x8400 -p5 -m{m} -n1 -d{d} -s{s} -z0 -u 204x102 -l 204x106 -T3 -D0
+P	16	EXECUTIVE	foo2zjs	-r1200x600 -g8700x6300 -p7 -m{m} -n1 -d{d} -s{s} -z0 -u 206x102 -l 206x102 -T3 -D0
+P	16	DL	foo2zjs	-r1200x600 -g5200x5200 -p27 -m{m} -n1 -d{d} -s{s} -z0 -u 176x84 -l 176x84 -T3 -D0
+P	16	C5	foo2zjs	-r1200x600 -g7650x5408 -p28 -m{m} -n1 -d{d} -s{s} -z0 -u 170x80 -l 169x80 -T3 -D0
+S	16	AUTO	7
+S	16	TRAY1	2
+S	16	TRAY2	5
+S	16	MANUAL	4
+T	16	PLAIN	1
+T	16	THICK	261
+T	16	ENVELOPE	257
+T	16	LABELS	263
+T	16	TRANSPARENCY	2
+P	17	A4	foo2hiperc	-r600x600 -g4960x7016 -p1 -m{m} -n1 -d{d} -s{s} -u 75x100 -l 75x100 -D0
+P	17	A5	foo2hiperc	-r600x600 -g3496x4960 -p5 -m{m} -n1 -d{d} -s{s} -u 75x100 -l 75x100 -D0
+P	17	A6	foo2hiperc	-r600x600 -g2480x3496 -p7 -m{m} -n1 -d{d} -s{s} -u 75x100 -l 75x100 -D0
+P	17	LETTER	foo2hiperc	-r600x600 -g5100x6600 -p2 -m{m} -n1 -d{d} -s{s} -u 75x100 -l 75x100 -D0
+P	17	LEGAL	foo2hiperc	-r600x600 -g5100x8400 -p3 -m{m} -n1 -d{d} -s{s} -u 75x100 -l 75x100 -D0
+P	17	EXECUTIVE	foo2hiperc	-r600x600 -g4350x6300 -p12 -m{m} -n1 -d{d} -s{s} -u 75x100 -l 75x100 -D0
+P	17	DL	foo2hiperc	-r600x600 -g2600x5200 -p9 -m{m} -n1 -d{d} -s{s} -u 75x100 -l 75x100 -D0
+P	17	C5	foo2hiperc	-r600x600 -g3825x5408 -p10 -m{m} -n1 -d{d} -s{s} -u 75x100 -l 75x100 -D0
+S	17	AUTO	0
+S	17	TRAY1	1
+S	17	TRAY2	2
+S	17	MULTIPURPOSE	3
+S	17	MANUAL	4
+T	17	PLAIN	0
+T	17	LABELS	1
+T	17	TRANSPARENCY	2
+S	18	AUTO	0
+S	18	TRAY1	1
+S	18	TRAY2	2
+S	18	MULTIPURPOSE	3
+S	18	MANUAL	4
+T	18	PLAIN	0
+T	18	LABELS	1
+T	18	TRANSPARENCY	2
+P	19	A4	foo2ddst	-r600x600 -g4960x7016 -p5 -m{m} -n1 -d{d} -s{s} -T3 -D0
+P	19	A5	foo2ddst	-r600x600 -g3496x4960 -p6 -m{m} -n1 -d{d} -s{s} -T3 -D0
+P	19	LETTER	foo2ddst	-r600x600 -g5100x6600 -p1 -m{m} -n1 -d{d} -s{s} -T3 -D0
+P	19	LEGAL	foo2ddst	-r600x600 -g5100x8400 -p2 -m{m} -n1 -d{d} -s{s} -T3 -D0
+P	19	EXECUTIVE	foo2ddst	-r600x600 -g4350x6300 -p3 -m{m} -n1 -d{d} -s{s} -T3 -D0
+S	19	TRAY1	1
+S	19	MANUAL	2
+T	19	PLAIN	1
+T	19	THIN	3
+T	19	THICK	4
+T	19	RECYCLED	5
+P	20	A4	foo2qpdl	-r600x600 -g4960x7016 -p2 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	20	A5	foo2qpdl	-r600x600 -g3496x4960 -p16 -m{m} -n1 -d{d} -s{s} -z0 -u 84x100 -l 84x100 -a50,50,50,50,50,50 -D0
+P	20	A6	foo2qpdl	-r600x600 -g2480x3496 -p17 -m{m} -n1 -d{d} -s{s} -z0 -u 88x100 -l 88x100 -a50,50,50,50,50,50 -D0
+P	20	LETTER	foo2qpdl	-r600x600 -g5100x6600 -p0 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	20	LEGAL	foo2qpdl	-r600x600 -g5100x8400 -p1 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	20	EXECUTIVE	foo2qpdl	-r600x600 -g4350x6300 -p3 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	20	DL	foo2qpdl	-r600x600 -g2600x5200 -p9 -m{m} -n1 -d{d} -s{s} -z0 -u 84x100 -l 84x100 -a50,50,50,50,50,50 -D0
+P	20	C5	foo2qpdl	-r600x600 -g3825x5408 -p8 -m{m} -n1 -d{d} -s{s} -z0 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+S	20	AUTO	1
+S	20	TRAY1	4
+S	20	TRAY2	5
+S	20	MULTIPURPOSE	3
+S	20	MANUAL	2
+T	20	PLAIN	0
+T	20	THIN	2
+T	20	THICK	1
+T	20	THICKER	5
+T	20	BOND	3
+T	20	RECYCLED	10
+T	20	ENVELOPE	7
+T	20	LABELS	6
+T	20	TRANSPARENCY	11
+P	21	A4	foo2qpdl	-r600x600 -g4960x7016 -p2 -m{m} -n1 -d{d} -s{s} -z2 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	21	A5	foo2qpdl	-r600x600 -g3496x4960 -p16 -m{m} -n1 -d{d} -s{s} -z2 -u 84x100 -l 84x100 -a50,50,50,50,50,50 -D0
+P	21	A6	foo2qpdl	-r600x600 -g2480x3496 -p17 -m{m} -n1 -d{d} -s{s} -z2 -u 88x100 -l 88x100 -a50,50,50,50,50,50 -D0
+P	21	LETTER	foo2qpdl	-r600x600 -g5100x6600 -p0 -m{m} -n1 -d{d} -s{s} -z2 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	21	LEGAL	foo2qpdl	-r600x600 -g5100x8400 -p1 -m{m} -n1 -d{d} -s{s} -z2 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	21	EXECUTIVE	foo2qpdl	-r600x600 -g4350x6300 -p3 -m{m} -n1 -d{d} -s{s} -z2 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	21	DL	foo2qpdl	-r600x600 -g2600x5200 -p9 -m{m} -n1 -d{d} -s{s} -z2 -u 84x100 -l 84x100 -a50,50,50,50,50,50 -D0
+P	21	C5	foo2qpdl	-r600x600 -g3825x5408 -p8 -m{m} -n1 -d{d} -s{s} -z2 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+S	21	AUTO	1
+S	21	TRAY1	4
+S	21	TRAY2	5
+S	21	MULTIPURPOSE	3
+S	21	MANUAL	2
+T	21	PLAIN	0
+T	21	THIN	2
+T	21	THICK	1
+T	21	THICKER	5
+T	21	BOND	3
+T	21	RECYCLED	10
+T	21	ENVELOPE	7
+T	21	LABELS	6
+T	21	TRANSPARENCY	11
+P	22	A4	foo2qpdl	-r600x600 -g4960x7016 -p2 -m{m} -n1 -d{d} -s{s} -z3 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	22	A5	foo2qpdl	-r600x600 -g3496x4960 -p16 -m{m} -n1 -d{d} -s{s} -z3 -u 84x100 -l 84x100 -a50,50,50,50,50,50 -D0
+P	22	A6	foo2qpdl	-r600x600 -g2480x3496 -p17 -m{m} -n1 -d{d} -s{s} -z3 -u 88x100 -l 88x100 -a50,50,50,50,50,50 -D0
+P	22	LETTER	foo2qpdl	-r600x600 -g5100x6600 -p0 -m{m} -n1 -d{d} -s{s} -z3 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	22	LEGAL	foo2qpdl	-r600x600 -g5100x8400 -p1 -m{m} -n1 -d{d} -s{s} -z3 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	22	EXECUTIVE	foo2qpdl	-r600x600 -g4350x6300 -p3 -m{m} -n1 -d{d} -s{s} -z3 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	22	DL	foo2qpdl	-r600x600 -g2600x5200 -p9 -m{m} -n1 -d{d} -s{s} -z3 -u 84x100 -l 84x100 -a50,50,50,50,50,50 -D0
+P	22	C5	foo2qpdl	-r600x600 -g3825x5408 -p8 -m{m} -n1 -d{d} -s{s} -z3 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+S	22	AUTO	1
+S	22	TRAY1	4
+S	22	TRAY2	5
+S	22	MULTIPURPOSE	3
+S	22	MANUAL	2
+T	22	PLAIN	0
+T	22	THIN	2
+T	22	THICK	1
+T	22	THICKER	5
+T	22	BOND	3
+T	22	RECYCLED	10
+T	22	ENVELOPE	7
+T	22	LABELS	6
+T	22	TRANSPARENCY	11
+P	23	A4	foo2qpdl	-r600x600 -g4960x7016 -p2 -m{m} -n1 -d{d} -s{s} -z1 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	23	A5	foo2qpdl	-r600x600 -g3496x4960 -p16 -m{m} -n1 -d{d} -s{s} -z1 -u 84x100 -l 84x100 -a50,50,50,50,50,50 -D0
+P	23	A6	foo2qpdl	-r600x600 -g2480x3496 -p17 -m{m} -n1 -d{d} -s{s} -z1 -u 88x100 -l 88x100 -a50,50,50,50,50,50 -D0
+P	23	LETTER	foo2qpdl	-r600x600 -g5100x6600 -p0 -m{m} -n1 -d{d} -s{s} -z1 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	23	LEGAL	foo2qpdl	-r600x600 -g5100x8400 -p1 -m{m} -n1 -d{d} -s{s} -z1 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	23	EXECUTIVE	foo2qpdl	-r600x600 -g4350x6300 -p3 -m{m} -n1 -d{d} -s{s} -z1 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+P	23	DL	foo2qpdl	-r600x600 -g2600x5200 -p9 -m{m} -n1 -d{d} -s{s} -z1 -u 84x100 -l 84x100 -a50,50,50,50,50,50 -D0
+P	23	C5	foo2qpdl	-r600x600 -g3825x5408 -p8 -m{m} -n1 -d{d} -s{s} -z1 -u 75x100 -l 75x100 -a50,50,50,50,50,50 -D0
+S	23	AUTO	1
+S	23	TRAY1	4
+S	23	TRAY2	5
+S	23	MULTIPURPOSE	3
+S	23	MANUAL	2
+T	23	PLAIN	0
+T	23	THIN	2
+T	23	THICK	1
+T	23	THICKER	5
+T	23	BOND	3
+T	23	RECYCLED	10
+T	23	ENVELOPE	7
+T	23	LABELS	6
+T	23	TRANSPARENCY	11
+M	Dell 1355	1355	0	
+M	Dell C1765	C1765	0	
+M	Epson AcuLaser CX17NF	AcuLaser CX17NF	0	
+M	Epson AcuLaser M1400	AcuLaser M1400	1	
+M	Fuji Xerox DocuPrint CM205	DocuPrint CM205	1	
+M	Fuji Xerox DocuPrint CM215	DocuPrint CM215	1	
+M	Fuji Xerox DocuPrint M215	DocuPrint M215	1	
+M	Fuji Xerox DocuPrint P205	DocuPrint P205	1	
+M	HP Color LaserJet 1600	HP Color LaserJet 1600	2	D
+M	HP Color LaserJet 2600n	HP Color LaserJet 2600n	2	D
+M	HP Color LaserJet CP1215	HP Color LaserJet CP1215	3	D
+M	HP LaserJet 1000	hp LaserJet 1000	4	F
+M	HP LaserJet 1005	hp LaserJet 1005 series	4	F
+M	HP LaserJet 1018	HP LaserJet 1018	5	F
+M	HP LaserJet 1020	HP LaserJet 1020	5	F
+M	HP LaserJet 1022	HP LaserJet 1022	5	
+M	HP LaserJet 1022n	HP LaserJet 1022n	5	D
+M	HP LaserJet 1022nw	HP LaserJet 1022nw	5	D
+M	HP LaserJet M1005 MFP	HP LaserJet M1005	6	D
+M	HP LaserJet M1120 MFP	HP LaserJet M1120	6	D
+M	HP LaserJet M1319 MFP	HP LaserJet M1319	5	
+M	HP LaserJet P1005	HP LaserJet P1005	7	DF
+M	HP LaserJet P1006	HP LaserJet P1006	7	DF
+M	HP LaserJet P1007	HP LaserJet P1007	7	DF
+M	HP LaserJet P1008	HP LaserJet P1008	7	DF
+M	HP LaserJet P1505	HP LaserJet P1505	6	DF
+M	HP LaserJet P1505n	HP LaserJet P1505	6	D
+M	HP LaserJet P2014	HP LaserJet P2014	6	D
+M	HP LaserJet P2014n	HP LaserJet P2014	6	D
+M	HP LaserJet P2035	HP LaserJet P2035	5	
+M	HP LaserJet P2035n	HP LaserJet P2035	5	
+M	HP LaserJet Pro CP1025nw	HP LaserJet CP1025nw	8	
+M	HP LaserJet Pro M1132s MFP	HP LaserJet M1132	6	D
+M	HP LaserJet Professional M1212nf MFP	HP LaserJet Professional M1212nf	6	D
+M	HP LaserJet Pro M12a	HP LaserJet Professional M12a	9	
+M	HP LaserJet Pro M12w	HP LaserJet Professional M12w	9	
+M	HP LaserJet Pro P1102	HP LaserJet Professional P1102	9	
+M	HP LaserJet Pro P1102w	HP LaserJet Professional P1102w	9	
+M	HP LaserJet Pro P1566	HP LaserJet Pro P1566	9	
+M	HP LaserJet Pro P1606dn	HP LaserJet Professional P1606dn	9	D
+M	KONICA MINOLTA magicolor 1600W	mc1600W	10	D
+M	KONICA MINOLTA magicolor 1680MF	mc1680MF	10	D
+M	KONICA MINOLTA magicolor 1690MF	mc1690MF	10	D
+M	KONICA MINOLTA magicolor 2430 DL		11	D
+M	KONICA MINOLTA magicolor 2480 MF		12	D
+M	KONICA MINOLTA magicolor 2490 MF		13	D
+M	KONICA MINOLTA magicolor 2530 DL	mc2530DL	13	D
+M	KONICA MINOLTA magicolor 4690MF		10	D
+M	Lexmark C500	C500	14	
+M	Minolta Color PageWorks/Pro L	Color PageWorks/Pro L	15	D
+M	Minolta magicolor 2200 DL	magicolor 2200 DL	16	D
+M	Minolta magicolor 2300 DL		11	D
+M	Minolta magicolor 2430 DL		11	D
+M	Oki C110	C110	10	D
+M	Oki C301dn	C301dn	17	D
+M	Oki C3100	C3100	17	D
+M	Oki C310dn	C310dn	17	D
+M	Oki C3200	C3200	17	D
+M	Oki C3300	C3300	17	D
+M	Oki C3400	C3400	17	D
+M	Oki C3530 MFP	C3530 MFP	17	D
+M	Oki C5100	C5100	17	D
+M	Oki C511dn	C511dn	17	D
+M	Oki C5200	C5200	17	D
+M	Oki C5500	C5500	17	D
+M	Oki C5600	C5600	17	D
+M	Oki C5650	C5650	17	D
+M	Oki C5800	C5800	17	D
+M	Olivetti d-Color P160W	d-Color P160W	17	D
+M	Ricoh SP 112	SP 112	19	
+M	Ricoh SP 201Nw	SP 201Nw	19	
+M	Samsung CLP-300	CLP-300	20	
+M	Samsung CLP-310	CLP-310 Series	21	
+M	Samsung CLP-315	CLP-310 Series	21	
+M	Samsung CLP-325	CLP-320 Series	21	
+M	Samsung CLP-365	CLP-360 Series	22	
+M	Samsung CLP-600	CLP-600	23	D
+M	Samsung CLP-610	CLP-610	21	D
+M	Samsung CLP-620	CLP-620	22	D
+M	Samsung CLX-2160	CLX-2160	20	
+M	Samsung CLX-3160	CLX-3160	20	
+M	Samsung CLX-3175	CLX-3175	21	
+M	Samsung CLX-3185	CLX-3185	21	
+M	Samsung ML-1670	ML-1670 Series	21	
+M	Samsung ML-1675	ML-1670 Series	21	
+M	Xerox Phaser 3010	Phaser 3010	1	
+M	Xerox Phaser 3040	Phaser 3040	1	
+M	Xerox Phaser 6110	Phaser 6110	20	
+M	Xerox Phaser 6115MFP	Phaser 6115MFP	13	D
+M	Xerox Phaser 6121MFP	Phaser 6121MFP	10	D
+M	Xerox WorkCentre 3045	WorkCentre 3045	1	
+M	Xerox WorkCentre 6015	WorkCentre 6015	0	
