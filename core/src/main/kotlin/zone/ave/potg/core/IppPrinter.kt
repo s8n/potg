@@ -42,7 +42,7 @@ class IppPrinter(private val client: IppClient) {
                 } else {
                     collection("media-col") {
                         collection("media-size") {
-                            // In hundredths of a millimetre
+                            // In hundredths of a millimeter
                             integer("x-dimension", (options.paper.widthPt / 72 * 2540).roundToInt())
                             integer("y-dimension", (options.paper.heightPt / 72 * 2540).roundToInt())
                         }

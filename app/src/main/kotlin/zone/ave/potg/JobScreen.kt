@@ -90,7 +90,7 @@ fun JobScreen(job: JobState) {
                     if (job.pages > 0) LinearProgressIndicator({ job.sent.toFloat() / job.pages }, bar, trackColor = track, drawStopIndicator = {})
                     else LinearProgressIndicator(bar, trackColor = track)
                     var cancelling by remember(job.id) { mutableStateOf(false) }
-                    SecondButton(if (cancelling) "Cancelling" else "Cancel", Modifier.fillMaxWidth(), !cancelling) {
+                    SecondButton(if (cancelling) "Canceling" else "Cancel", Modifier.fillMaxWidth(), !cancelling) {
                         cancelling = true
                         PrintJobs.cancel(job.id)
                     }
@@ -126,7 +126,7 @@ private fun JobState.texts(): Pair<String, String?> {
     val printer = own?.printer
     return when (result) {
         JobState.Result.DONE -> "Sent to the printer" to printer
-        JobState.Result.CANCELLED -> "Cancelled" to printer
+        JobState.Result.CANCELLED -> "Canceled" to printer
         JobState.Result.FAILED -> "Printing failed" to status
         null -> when {
             stalled -> {

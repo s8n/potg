@@ -151,7 +151,7 @@ class TestPage(private val paper: Paper, private val lines: List<String>) : Docu
 object Layout {
     private const val MARGIN = 18f
 
-    /** Maps points on a document page to points on the paper: turned if needed, shrunk or grown, and centred. */
+    /** Maps points on a document page to points on the paper: turned if needed, shrunk or grown, and centered. */
     fun place(document: Document, page: Int, paper: Paper, fit: Boolean): Matrix {
         val (w, h) = document.size(page)
         val paperW = paper.widthPt.toFloat()

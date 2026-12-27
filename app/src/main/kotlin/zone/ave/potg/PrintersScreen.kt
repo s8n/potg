@@ -101,7 +101,7 @@ fun PrintersScreen(
         )
         if (Build.VERSION.SDK_INT >= 31) {
             Group("Appearance") {
-                Toggle("Colours from your wallpaper", state.wallpaperColors, Modifier.padding(horizontal = 16.dp), model::setWallpaperColors)
+                Toggle("Colors from your wallpaper", state.wallpaperColors, Modifier.padding(horizontal = 16.dp), model::setWallpaperColors)
             }
         }
     }

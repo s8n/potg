@@ -101,7 +101,7 @@ class PrintJobService : Service() {
 
 fun JobState.describe(): String = when (result) {
     JobState.Result.DONE -> "Sent to the printer"
-    JobState.Result.CANCELLED -> "Cancelled"
+    JobState.Result.CANCELLED -> "Canceled"
     JobState.Result.FAILED -> status ?: "Failed"
     null -> listOfNotNull(if (pages > 0) "Page $page of $pages" else null, status).joinToString(" · ").ifEmpty { "Printing" }
 }

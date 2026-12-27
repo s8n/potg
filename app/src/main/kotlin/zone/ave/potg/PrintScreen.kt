@@ -290,13 +290,13 @@ private fun SettingsSheet(state: UiState, model: MainViewModel, onClosed: () -> 
                 Choice("Quality", "${o.dpi} dpi", listOf(600, 300), { "$it dpi" }) { model.setOptions(o.copy(dpi = it)) }
                 Line()
                 if (state.driver in HAS_HALFTONES) {
-                    Choice("Greys", o.halftone.label, Halftone.entries, { it.label }) { model.setOptions(o.copy(halftone = it)) }
+                    Choice("Grays", o.halftone.label, Halftone.entries, { it.label }) { model.setOptions(o.copy(halftone = it)) }
                     Line()
                 }
                 Toggle("Fit to paper", state.fit, onChange = model::setFit)
                 if (state.driver in HAS_COLOR) {
                     Line()
-                    Toggle("Colour, if the printer has it", o.color) { model.setOptions(o.copy(color = it)) }
+                    Toggle("Color, if the printer has it", o.color) { model.setOptions(o.copy(color = it)) }
                 }
                 if (state.driver in SAVES_TONER) {
                     Line()

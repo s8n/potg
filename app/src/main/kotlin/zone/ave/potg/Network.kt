@@ -261,7 +261,7 @@ object NetworkPrinters {
     }
 }
 
-/** A TCP connection to a printer that can be cancelled and that notices when the printer stops taking data. */
+/** A TCP connection to a printer that can be canceled and that notices when the printer stops taking data. */
 class NetworkConnection(
     private val socket: Socket,
     private val cancelled: () -> Boolean,

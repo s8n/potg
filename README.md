@@ -17,12 +17,12 @@ potg asks the printer which languages it understands and picks a driver. You can
 | Driver | Printers | Notes |
 |---|---|---|
 | Brother laser (HBP) | Brother mono lasers that report `HBP` or `XL2HB` | Ported from [brlaser](https://github.com/Owl-Maintain/brlaser) |
-| IPP | Most printers with AirPrint or Mopria, over the network or IPP over USB | Colour or mono, using Apple raster or PWG raster |
-| [Gutenprint](https://gimp-print.sourceforge.io/) | About 3,400 models, among them many Epson and Canon inkjets and PCL lasers | Colour or mono |
-| [foo2zjs](https://github.com/OpenPrinting/foo2zjs) | About 90 lasers from HP, Samsung, Konica Minolta, Xerox, Dell, Oki, Lexmark and others that rely on the computer to draw the page | Mono only, also on colour printers |
+| IPP | Most printers with AirPrint or Mopria, over the network or IPP over USB | Color or mono, using Apple raster or PWG raster |
+| [Gutenprint](https://gimp-print.sourceforge.io/) | About 3,400 models, among them many Epson and Canon inkjets and PCL lasers | Color or mono |
+| [foo2zjs](https://github.com/OpenPrinting/foo2zjs) | About 90 lasers from HP, Samsung, Konica Minolta, Xerox, Dell, Oki, Lexmark and others that rely on the computer to draw the page | Mono only, also on color printers |
 | PCL 5 | Many office lasers | Mono |
-| PostScript | Many office lasers | Colour or mono |
-| AirPrint raster (URF) | Printers that accept URF without IPP | Colour or mono |
+| PostScript | Many office lasers | Color or mono |
+| AirPrint raster (URF) | Printers that accept URF without IPP | Color or mono |
 
 The first target is the Brother MFC-L2800DW, which uses the HBP driver over USB.
 
@@ -40,7 +40,7 @@ potg finds printers that announce themselves with mDNS (Bonjour), and you can al
 
 - **Label and receipt printers** are out of scope by design. potg prints pages on sheets of paper, and these printers need other sizes, settings and languages.
 - HP LaserJets that lose their firmware when switched off (1000, 1005, 1018, 1020, P1005 to P1008, P1505) only print after a computer has sent it. HP's firmware may not be redistributed, and potg does not send it.
-- [SpliX](https://github.com/OpenPrinting/splix) cannot be included, because its licence is GPL version 2 only. Some Samsung lasers work through foo2zjs instead.
+- [SpliX](https://github.com/OpenPrinting/splix) cannot be included, because its license is GPL version 2 only. Some Samsung lasers work through foo2zjs instead.
 - Printers that only understand CAPT (many Canon lasers) or PCL XL are not supported.
 
 ## Building
@@ -86,12 +86,12 @@ These were checked by hand:
 
 PCL 5 output and mDNS discovery have not been checked, and the USB and network code has no automated tests.
 
-## Licence
+## License
 
 GPL-3.0-or-later; see [LICENSE](LICENSE). It includes or builds on:
 
 - brlaser, copyright 2013 Peter De Wachter, GPL-2.0-or-later (the HBP encoder is a port of it)
 - Gutenprint, GPL-2.0-or-later; see [AUTHORS](app/src/main/cpp/gutenprint/AUTHORS)
 - foo2zjs by Rick Richardson, GPL-2.0-or-later
-- the typeface [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the SIL Open Font License 1.1; see [its licence](app/src/main/assets/licenses/SchibstedGrotesk-OFL.txt)
+- the typeface [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the SIL Open Font License 1.1; see [its license](app/src/main/assets/licenses/SchibstedGrotesk-OFL.txt)
 - JBIG-KIT by Markus Kuhn, GPL-2.0-or-later (part of foo2zjs)

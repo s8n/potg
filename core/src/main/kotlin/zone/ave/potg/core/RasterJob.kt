@@ -14,7 +14,7 @@ fun interface PageSource {
     fun open(page: Int, window: RasterWindow, flip: Flip, channels: Int): Rows
 }
 
-class PrintCancelled : IOException("Cancelled")
+class PrintCancelled : IOException("Canceled")
 
 /** Turns rows of pixels into a printer language. One instance handles one job. */
 interface PageEncoder {
@@ -38,7 +38,7 @@ interface PageEncoder {
 object RasterJob {
     /**
      * Writes a whole job. Copies are collated, and in duplex every copy starts on a new sheet.
-     * If cancelled, the job is closed properly so that the printer does not wait for more.
+     * If canceled, the job is closed properly so that the printer does not wait for more.
      */
     fun write(
         out: OutputStream,
