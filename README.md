@@ -1,10 +1,10 @@
 # potg
 
-An Android app that prints PDFs and images to USB printers. Everything happens on the phone: potg turns pages into the printer's own language and sends them over the cable. It has no ads or tracking, and no internet permission.
+An Android app that prints PDFs and images to USB and network printers. Everything happens on the phone: potg turns pages into the printer's own language and sends them over the cable or your own network. It has no ads or tracking, and it never uses a server.
 
 You can open files in the app or share them to it. potg also appears in Android's own print dialog, so other apps can print through it.
 
-You need Android 9 or later, and a phone or tablet that can act as a USB host (OTG).
+You need Android 9 or later. USB printing also needs a phone or tablet that can act as a USB host (OTG).
 
 ## Status
 
@@ -17,17 +17,35 @@ potg asks the printer which languages it understands and picks a driver. You can
 | Driver | Printers | Notes |
 |---|---|---|
 | Brother laser (HBP) | Brother mono lasers that report `HBP` or `XL2HB` | Ported from [brlaser](https://github.com/Owl-Maintain/brlaser) |
-| IPP over USB | Most printers with AirPrint or Mopria and an IPP-over-USB interface | Colour or mono, using Apple raster or PWG raster |
+| IPP | Most printers with AirPrint or Mopria, over the network or IPP over USB | Colour or mono, using Apple raster or PWG raster |
+| [Gutenprint](https://gimp-print.sourceforge.io/) | About 3,400 models, among them many Epson and Canon inkjets and PCL lasers | Colour or mono |
+| [foo2zjs](https://github.com/OpenPrinting/foo2zjs) | About 90 lasers from HP, Samsung, Konica Minolta, Xerox, Dell, Oki, Lexmark and others that rely on the computer to draw the page | Mono only, also on colour printers |
 | PCL 5 | Many office lasers | Mono |
-| AirPrint raster (URF) | Printers that accept URF on their normal USB interface | Colour or mono |
+| PostScript | Many office lasers | Colour or mono |
+| AirPrint raster (URF) | Printers that accept URF without IPP | Colour or mono |
 
-The first target is the Brother MFC-L2800DW, which uses the HBP driver.
+The first target is the Brother MFC-L2800DW, which uses the HBP driver over USB.
 
-These do not work yet: printers that only speak PostScript, PCL XL, ESC/P-R, SPL, CAPT or a label language, and HP LaserJets that need firmware sent to them after they are switched on.
+Tray and paper type can be chosen in the app, as far as the driver supports them. Jobs from Android's print dialog always use the automatic tray and plain paper.
+
+### Network printers
+
+potg finds printers that announce themselves with mDNS (Bonjour), and you can also enter an address such as `192.168.1.20`, `ipps://printer.local/ipp/print` or `socket://192.168.1.20:9100`. It prints with IPP or by sending raw data, usually to port 9100.
+
+- Android has no permission for just the local network, so potg needs the internet permission. It refuses to connect to addresses that are not private, link-local or in the range used by Tailscale.
+- Printers sign their own certificates. potg remembers the first one it sees for a printer and refuses to print if it changes.
+- Raw printing and plain IPP are not encrypted.
+
+### Printers that do not work
+
+- **Label and receipt printers** are out of scope by design. potg prints pages on sheets of paper, and these printers need other sizes, settings and languages.
+- HP LaserJets that lose their firmware when switched off (1000, 1005, 1018, 1020, P1005 to P1008, P1505) only print after a computer has sent it. HP's firmware may not be redistributed, and potg does not send it.
+- [SpliX](https://github.com/OpenPrinting/splix) cannot be included, because its licence is GPL version 2 only. Some Samsung lasers work through foo2zjs instead.
+- Printers that only understand CAPT (many Canon lasers) or PCL XL are not supported.
 
 ## Building
 
-You need JDK 17 or later and the Android SDK.
+You need JDK 17 or later and the Android SDK with NDK 28.2.13676358 and CMake 3.22.1.
 
     ./gradlew :app:assembleDebug
     ./gradlew :core:test
@@ -42,7 +60,10 @@ For a signed release, put `storeFile`, `storePassword`, `keyAlias` and `keyPassw
 ## Code
 
 - `core` is plain Kotlin without Android: device ID parsing, driver choice, encoders and the IPP client.
-- `app` has the USB connection (`Usb.kt`), page rendering (`Documents.kt`), the job queue (`PrintJobs.kt`), the Android print service (`UsbPrintService.kt`) and the user interface.
+- `app` has the USB (`Usb.kt`) and network (`Network.kt`) connections, page rendering (`Documents.kt`), the job queue (`PrintJobs.kt`), the Android print service (`PotgPrintService.kt`) and the user interface.
+
+- `app/src/main/cpp` has Gutenprint 5.3.5 and foo2zjs. Each driver is built as a separate program that reads pages and writes printer data, so a crash in one only ends the job. Android only installs native files named `lib*.so`, hence their names.
+- `app/src/main/assets` has Gutenprint's data and the lists of models. `tools/foo2zjs-table.py` makes the foo2zjs list from its source tree.
 
 To add a printer language, implement `PageEncoder` in `core`, add it to `Driver` and `Drivers.candidates`, and create it in `PrintJobs.rawEncoder`.
 
@@ -51,9 +72,25 @@ To add a printer language, implement `PageEncoder` in `core`, add it to `Driver`
 - The HBP encoder has to write the same bytes as brlaser for a set of test pages.
 - URF, PWG raster and PackBits output is decoded again and compared with the input. URF and PWG files have also been read with libcups.
 - The IPP client is tested against scripted replies.
+- Gutenprint and foo2zjs are tested with a few printers if they have been built for your computer:
 
-The USB code has no automated tests.
+      cmake -S app/src/main/cpp -B build/host && cmake --build build/host -j
+      POTG_DRIVERS=$PWD/build/host ./gradlew :core:test
+
+These were checked by hand:
+
+- IPP, with and without encryption, in an emulator against `ippeveprinter` from CUPS.
+- Every Gutenprint model that takes A4 produces output. Only one page, for the Epson Stylus Photo R300, was decoded and looked at.
+- For 21 of the 23 kinds of foo2zjs printers, A4 pages decode to what was sent. The HP LaserJet P1102 family and the Konica Minolta magicolor 2480 MF could not be decoded, so they are unchecked.
+- PostScript output was viewed in Ghostscript.
+
+PCL 5 output and mDNS discovery have not been checked, and the USB and network code has no automated tests.
 
 ## Licence
 
-GPL-3.0-or-later; see [LICENSE](LICENSE). The HBP encoder is based on brlaser, copyright 2013 Peter De Wachter, GPL-2.0-or-later.
+GPL-3.0-or-later; see [LICENSE](LICENSE). It includes or builds on:
+
+- brlaser, copyright 2013 Peter De Wachter, GPL-2.0-or-later (the HBP encoder is a port of it)
+- Gutenprint, GPL-2.0-or-later; see [AUTHORS](app/src/main/cpp/gutenprint/AUTHORS)
+- foo2zjs by Rick Richardson, GPL-2.0-or-later
+- JBIG-KIT by Markus Kuhn, GPL-2.0-or-later (part of foo2zjs)
