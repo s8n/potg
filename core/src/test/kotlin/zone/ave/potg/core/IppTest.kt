@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package zone.ave.potg.core
+
+import org.junit.Assert.*
+import org.junit.Test
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+
+class IppTest {
+    private class Reply(val status: Int) {
+        val out = ByteArrayOutputStream()
+
+        init {
+            out.write(byteArrayOf(1, 1, (status shr 8).toByte(), status.toByte(), 0, 0, 0, 1, 1))
+        }
+
+        fun value(tag: Int, name: String, value: ByteArray) = apply {
+            out.write(tag)
+            out.write(0)
+            out.write(name.length)
+            out.write(name.toByteArray())
+            out.write(0)
+            out.write(value.size)
+            out.write(value)
+        }
+
+        fun text(tag: Int, name: String, vararg values: String) =
+            apply { values.forEachIndexed { i, v -> value(tag, if (i == 0) name else "", v.toByteArray()) } }
+
+        fun int(tag: Int, name: String, v: Int) =
+            value(tag, name, byteArrayOf((v shr 24).toByte(), (v shr 16).toByte(), (v shr 8).toByte(), v.toByte()))
+
+        fun bytes(): ByteArray = out.toByteArray() + 3
+    }
+
+    private fun http(body: ByteArray) =
+        "HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\n\r\n".toByteArray() + body
+
+    private fun chunked(body: ByteArray) =
+        "HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\n".toByteArray() +
+            body.copyOf(5) + "\r\n${(body.size - 5).toString(16)}\r\n".toByteArray() + body.drop(5).toByteArray() +
+            "\r\n0\r\n\r\n".toByteArray()
+
+    private fun printerReply() = Reply(0)
+        .text(0x49, "document-format-supported", "application/octet-stream", "image/urf")
+        .value(0x34, "media-col-default", ByteArray(0))
+        .text(0x4a, "", "media-size")
+        .value(0x34, "", ByteArray(0))
+        .text(0x4a, "", "x-dimension")
+        .int(0x21, "", 21000)
+        .value(0x37, "", ByteArray(0))
+        .value(0x37, "", ByteArray(0))
+        .text(0x44, "urf-supported", "W8", "RS300", "DM3")
+        .text(0x44, "sides-supported", "one-sided", "two-sided-long-edge")
+        .bytes()
+
+    private fun job(state: Int) = Reply(0).int(0x21, "job-id", 7).int(0x23, "job-state", state)
+        .text(0x44, "job-state-reasons", "document-format-error").bytes()
+
+    private val white = PageSource { _, _, _, _ -> Rows { _, row -> row.fill(-1) } }
+
+    private fun run(vararg replies: ByteArray, cancelled: () -> Boolean = { false }): String {
+        val sent = ByteArrayOutputStream()
+        val input = ByteArrayInputStream(replies.fold(ByteArray(0)) { a, b -> a + b })
+        try {
+            IppPrinter(IppClient(input, sent)).print(
+                white, listOf(0, 1), PrintOptions(duplex = Duplex.LONG_EDGE, paper = Paper.A6), cancelled, pollMillis = 1,
+            )
+        } finally {
+            last = sent.toString("ISO-8859-1")
+        }
+        assertEquals("all replies were read", 0, input.available())
+        return last
+    }
+
+    private var last = ""
+
+    @Test
+    fun `prints and waits for the job`() {
+        val sent = run(chunked(printerReply()), http(job(3)), http(job(5)), http(Reply(0).bytes()), http(job(9)))
+        assertTrue(sent.contains("image/urf"))
+        assertTrue(sent.contains("two-sided-long-edge"))
+        assertTrue(sent.contains("iso_a6_105x148mm"))
+        // 300 dpi was picked from urf-supported, not the 600 dpi asked for.
+        val header = sent.indexOf("UNIRAST") + 12
+        assertEquals(300, sent[header + 22].code * 256 + sent[header + 23].code)
+    }
+
+    @Test
+    fun `reports rejected and aborted jobs`() {
+        val rejected = assertThrows(IOException::class.java) { run(http(printerReply()), http(Reply(0x040a).bytes())) }
+        assertTrue(rejected.message!!.contains("0x040a"))
+        val aborted = assertThrows(IOException::class.java) { run(http(printerReply()), http(job(3)), http(job(8))) }
+        assertTrue(aborted.message!!, aborted.message!!.endsWith(": document format"))
+    }
+
+    @Test
+    fun `cancelling finishes the request and cancels the job`() {
+        var polls = 0
+        assertThrows(PrintCancelled::class.java) {
+            run(http(printerReply()), http(job(3)), http(Reply(0).bytes()), cancelled = { ++polls > 50 })
+        }
+        assertTrue(last.contains("0\r\n\r\nPOST"))
+        assertTrue(last.contains("\u0001\u0001\u0000\u0008"))
+    }
+}

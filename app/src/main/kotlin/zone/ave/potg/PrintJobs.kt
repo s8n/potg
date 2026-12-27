@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package zone.ave.potg
+
+import android.content.Context
+import android.util.Log
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import zone.ave.potg.core.Driver
+import zone.ave.potg.core.HbpEncoder
+import zone.ave.potg.core.IppClient
+import zone.ave.potg.core.IppPrinter
+import zone.ave.potg.core.PageEncoder
+import zone.ave.potg.core.Pcl5Encoder
+import zone.ave.potg.core.PrintCancelled
+import zone.ave.potg.core.PrintOptions
+import zone.ave.potg.core.RasterJob
+import zone.ave.potg.core.UrfCapabilities
+import zone.ave.potg.core.UrfEncoder
+import zone.ave.potg.core.pickResolution
+
+/** The key of a pretend printer in debug builds that writes its data to files/output.prn. */
+const val FILE_PRINTER = "file"
+
+data class JobState(
+    val id: Int,
+    val name: String,
+    val page: Int = 0,
+    val pages: Int = 0,
+    val status: String? = null,
+    val result: Result? = null,
+) {
+    enum class Result { DONE, FAILED, CANCELLED }
+}
+
+/** Runs print jobs one at a time. */
+object PrintJobs {
+    class Job internal constructor(
+        val id: Int,
+        val printerKey: String,
+        val options: PrintOptions,
+        val fit: Boolean,
+        /** Pages to print, or null for all of them. */
+        val pages: List<Int>?,
+        val document: () -> Document,
+        val onFinished: (JobState) -> Unit,
+    ) {
+        internal val stop = AtomicBoolean()
+        fun cancel() = stop.set(true)
+    }
+
+    private val executor = Executors.newSingleThreadExecutor { Thread(it, "print") }
+    private val mutableState = MutableStateFlow<JobState?>(null)
+    private val jobs = LinkedHashMap<Int, Job>()
+    private var nextId = 1
+
+    /** The job being printed, or the last one. */
+    val state: StateFlow<JobState?> = mutableState
+
+    @Synchronized
+    fun submit(
+        context: Context,
+        printerKey: String,
+        options: PrintOptions,
+        fit: Boolean,
+        pages: List<Int>?,
+        onFinished: (JobState) -> Unit = {},
+        document: () -> Document,
+    ): Job {
+        val job = Job(nextId++, printerKey, options, fit, pages, document, onFinished)
+        jobs[job.id] = job
+        val app = context.applicationContext
+        if (jobs.size == 1) mutableState.value = JobState(job.id, options.jobName, status = "Starting")
+        executor.execute { run(app, job) }
+        return job
+    }
+
+    @Synchronized
+    fun cancel(id: Int) {
+        jobs[id]?.cancel()
+    }
+
+    @Synchronized
+    fun isIdle() = jobs.isEmpty()
+
+    fun dismiss() = mutableState.update { if (it?.result != null) null else it }
+
+    private fun run(context: Context, job: Job) {
+        mutableState.value = JobState(job.id, job.options.jobName, status = "Starting")
+        val (result, message) = try {
+            print(context, job)
+            JobState.Result.DONE to null
+        } catch (_: PrintCancelled) {
+            JobState.Result.CANCELLED to null
+        } catch (e: Exception) {
+            Log.w("potg", "Print job failed", e)
+            JobState.Result.FAILED to (e.message ?: e.javaClass.simpleName)
+        } catch (e: OutOfMemoryError) {
+            Log.w("potg", "Print job failed", e)
+            JobState.Result.FAILED to "Not enough memory. Try a lower quality."
+        }
+        val finished = mutableState.value!!.copy(status = message, result = result)
+        synchronized(this) { jobs.remove(job.id) }
+        mutableState.value = finished
+        job.onFinished(finished)
+    }
+
+    private fun print(context: Context, job: Job) {
+        val stopped = { job.stop.get() }
+        val onPage = { done: Int, total: Int ->
+            mutableState.update {
+                it!!.copy(page = minOf(done + 1, total), pages = total, status = if (done == total) "Waiting for the printer" else null)
+            }
+        }
+        val onStatus = { text: String? -> mutableState.update { it!!.copy(status = text?.ifEmpty { null }) } }
+
+        BitmapSource(job.document(), job.options.paper, job.fit).use { source ->
+            val pages = job.pages ?: List(source.pageCount) { it }
+            if (job.printerKey == FILE_PRINTER) {
+                File(context.filesDir, "output.prn").outputStream().buffered().use {
+                    RasterJob.write(it, HbpEncoder(job.options), source, pages, job.options, stopped, onPage)
+                }
+                return
+            }
+
+            var printer = UsbPrinters.find(context, job.printerKey) ?: throw IOException("The printer is not connected")
+            if (!printer.permitted) onStatus("Waiting for permission to use the printer")
+            if (!UsbPrinters.ensurePermission(context, printer.device, stopped)) {
+                throw if (stopped()) PrintCancelled() else IOException("No permission to use the printer")
+            }
+            printer = UsbPrinters.identify(context, printer.device) ?: throw IOException("The printer is not connected")
+            val driver = printer.driver
+                ?: throw IOException("potg does not know this printer's language. You can choose a driver by hand in the app.")
+
+            UsbPrinters.connect(context, printer.device, driver == Driver.IPP, stopped, onStatus).use { connection ->
+                if (driver == Driver.IPP) {
+                    val ipp = IppPrinter(IppClient(connection.input, connection.output))
+                    ipp.print(source, pages, job.options, stopped, onPage, onStatus)
+                } else {
+                    val encoder = rawEncoder(driver, job.options, printer)
+                    RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
+                    // Some printers drop what they have not processed yet when the interface is released.
+                    Thread.sleep(2000)
+                    connection.problem()?.let { throw IOException("The job was sent, but: $it") }
+                }
+            }
+        }
+    }
+
+    private fun rawEncoder(driver: Driver, options: PrintOptions, printer: UsbPrinter): PageEncoder = when (driver) {
+        Driver.HBP -> HbpEncoder(options)
+        Driver.PCL5 -> Pcl5Encoder(options)
+        Driver.URF, Driver.IPP -> {
+            val urf = UrfCapabilities(printer.deviceId?.urf)
+            val dpi = pickResolution(options.dpi, urf.resolutions)
+            UrfEncoder(options.copy(dpi = dpi), urf.color && (options.color || !urf.gray), urf.sheetBack, raw = true)
+        }
+    }
+}

@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package zone.ave.potg.core
+
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.EOFException
+import java.io.FilterOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+
+class IppResponse(val status: Int, private val attributes: Map<String, List<Any>>) {
+    val ok get() = status < 0x0100
+
+    fun strings(name: String): List<String> = attributes[name].orEmpty().filterIsInstance<String>()
+    fun string(name: String) = strings(name).firstOrNull()
+    fun int(name: String) = attributes[name].orEmpty().filterIsInstance<Int>().firstOrNull()
+
+    /** Horizontal resolutions in dpi. */
+    fun resolutions(name: String): List<Int> = attributes[name].orEmpty().filterIsInstance<Resolution>().map { it.dpi }
+
+    data class Resolution(val dpi: Int)
+}
+
+/** IPP over HTTP/1.1 on a pair of streams, enough to print to one printer over USB. */
+class IppClient(input: InputStream, private val out: OutputStream) {
+    private val input = input.buffered()
+    private var requestId = 0
+
+    fun request(
+        operation: Int,
+        operationAttributes: IppWriter.() -> Unit = {},
+        jobAttributes: (IppWriter.() -> Unit)? = null,
+        document: ((OutputStream) -> Unit)? = null,
+    ): IppResponse {
+        val writer = IppWriter(operation, ++requestId)
+        writer.operationAttributes()
+        if (jobAttributes != null) {
+            writer.group(IppWriter.JOB)
+            writer.jobAttributes()
+        }
+        val body = writer.finish()
+
+        val length = if (document == null) "Content-Length: ${body.size}" else "Transfer-Encoding: chunked"
+        out.ascii(
+            "POST /ipp/print HTTP/1.1\r\nHost: localhost\r\nUser-Agent: potg\r\n" +
+                "Content-Type: application/ipp\r\n$length\r\n\r\n",
+        )
+        if (document == null) {
+            out.write(body)
+        } else {
+            val chunked = ChunkedOutput(out)
+            chunked.write(body)
+            document(chunked)
+            chunked.finish()
+        }
+        out.flush()
+        return parse(readHttpBody())
+    }
+
+    private fun readLine(): String {
+        val line = ByteArrayOutputStream()
+        while (true) {
+            val b = input.read()
+            if (b < 0) throw EOFException("The printer closed the connection")
+            if (b == '\n'.code) return line.toString("ISO-8859-1").trimEnd('\r')
+            line.write(b)
+            if (line.size() > 16384) throw IOException("The printer sent an invalid reply")
+        }
+    }
+
+    private fun readHttpBody(): ByteArray {
+        while (true) {
+            var statusLine = readLine()
+            while (statusLine.isBlank()) statusLine = readLine()
+            val code = statusLine.split(' ').getOrNull(1)?.toIntOrNull()
+                ?: throw IOException("The printer sent an invalid reply: $statusLine")
+            val headers = HashMap<String, String>()
+            while (true) {
+                val line = readLine()
+                if (line.isEmpty()) break
+                headers[line.substringBefore(':').trim().lowercase()] = line.substringAfter(':').trim()
+            }
+            if (code in 100..199) continue
+            val body = if (headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true) {
+                readChunks()
+            } else {
+                val size = headers["content-length"]?.toIntOrNull() ?: 0
+                if (size !in 0..MAX_REPLY) throw IOException("The printer's reply is too large")
+                readFully(size)
+            }
+            if (code != 200) throw IOException("The printer refused the request: $statusLine")
+            return body
+        }
+    }
+
+    private fun readChunks(): ByteArray {
+        val body = ByteArrayOutputStream()
+        while (true) {
+            val size = readLine().substringBefore(';').trim().toIntOrNull(16)
+                ?: throw IOException("The printer sent an invalid chunk")
+            if (size < 0 || body.size() + size > MAX_REPLY) throw IOException("The printer's reply is too large")
+            if (size == 0) {
+                while (readLine().isNotEmpty()) Unit
+                return body.toByteArray()
+            }
+            body.write(readFully(size))
+            readLine()
+        }
+    }
+
+    private fun readFully(size: Int) = ByteArray(size).also { DataInputStream(input).readFully(it) }
+
+    companion object {
+        const val PRINT_JOB = 0x0002
+        const val CANCEL_JOB = 0x0008
+        const val GET_JOB_ATTRIBUTES = 0x0009
+        const val GET_PRINTER_ATTRIBUTES = 0x000B
+        private const val MAX_REPLY = 4 shl 20
+
+        internal fun parse(body: ByteArray): IppResponse {
+            val data = DataInputStream(ByteArrayInputStream(body))
+            data.readShort() // version
+            val status = data.readUnsignedShort()
+            data.readInt() // request id
+            val attributes = LinkedHashMap<String, MutableList<Any>>()
+            var name = ""
+            var depth = 0
+            while (true) {
+                val tag = data.read()
+                if (tag < 0 || tag == 3) break
+                if (tag < 0x10) continue
+                val attributeName = String(ByteArray(data.readUnsignedShort()).also(data::readFully), Charsets.UTF_8)
+                val value = ByteArray(data.readUnsignedShort()).also(data::readFully)
+                if (tag == 0x37) depth-- // endCollection
+                // Members of collections are skipped; nothing here needs them.
+                if (depth == 0 && tag != 0x37) {
+                    if (attributeName.isNotEmpty()) name = attributeName
+                    decode(tag, value)?.let { attributes.getOrPut(name) { mutableListOf() }.add(it) }
+                }
+                if (tag == 0x34) depth++ // begCollection
+            }
+            return IppResponse(status, attributes)
+        }
+
+        private fun decode(tag: Int, value: ByteArray): Any? {
+            fun int(at: Int) = value.drop(at).take(4).fold(0) { sum, b -> (sum shl 8) or (b.toInt() and 255) }
+            return when (tag) {
+                0x21, 0x23 -> if (value.size == 4) int(0) else null
+                0x22 -> value.firstOrNull()?.let { it != 0.toByte() }
+                0x32 -> if (value.size != 9) null else {
+                    val perCm = value[8].toInt() == 4
+                    IppResponse.Resolution(if (perCm) (int(0) * 2.54).toInt() else int(0))
+                }
+                in 0x41..0x49 -> String(value, Charsets.UTF_8)
+                else -> null
+            }
+        }
+    }
+}
+
+class IppWriter internal constructor(operation: Int, requestId: Int) {
+    private val bytes = ByteArrayOutputStream()
+
+    init {
+        bytes.write(byteArrayOf(1, 1)) // IPP 1.1
+        short(operation)
+        int(requestId)
+        group(OPERATION)
+        value(0x47, "attributes-charset", "utf-8")
+        value(0x48, "attributes-natural-language", "en")
+        value(0x45, "printer-uri", "ipp://localhost/ipp/print")
+        value(0x42, "requesting-user-name", "potg")
+    }
+
+    private fun short(v: Int) {
+        bytes.write(v shr 8)
+        bytes.write(v)
+    }
+
+    private fun int(v: Int) {
+        short(v ushr 16)
+        short(v)
+    }
+
+    internal fun group(tag: Int) = bytes.write(tag)
+
+    private fun value(tag: Int, name: String, text: String) {
+        bytes.write(tag)
+        val n = name.toByteArray()
+        short(n.size)
+        bytes.write(n)
+        val t = text.toByteArray()
+        short(t.size)
+        bytes.write(t)
+    }
+
+    fun name(name: String, value: String) = value(0x42, name, value)
+    fun mimeType(name: String, value: String) = value(0x49, name, value)
+    fun keywords(name: String, vararg values: String) =
+        values.forEachIndexed { i, v -> value(0x44, if (i == 0) name else "", v) }
+
+    fun integer(name: String, value: Int) {
+        bytes.write(0x21)
+        val n = name.toByteArray()
+        short(n.size)
+        bytes.write(n)
+        short(4)
+        int(value)
+    }
+
+    internal fun finish(): ByteArray {
+        group(3)
+        return bytes.toByteArray()
+    }
+
+    internal companion object {
+        const val OPERATION = 1
+        const val JOB = 2
+    }
+}
+
+private class ChunkedOutput(out: OutputStream) : FilterOutputStream(out) {
+    private val buffer = ByteArrayOutputStream(SIZE)
+
+    override fun write(b: Int) {
+        buffer.write(b)
+        if (buffer.size() >= SIZE) send()
+    }
+
+    override fun write(b: ByteArray, off: Int, len: Int) {
+        buffer.write(b, off, len)
+        if (buffer.size() >= SIZE) send()
+    }
+
+    override fun flush() = Unit
+
+    private fun send() {
+        if (buffer.size() == 0) return
+        out.ascii("${buffer.size().toString(16)}\r\n")
+        buffer.writeTo(out)
+        out.ascii("\r\n")
+        buffer.reset()
+    }
+
+    fun finish() {
+        send()
+        out.ascii("0\r\n\r\n")
+    }
+
+    private companion object {
+        const val SIZE = 16384
+    }
+}
