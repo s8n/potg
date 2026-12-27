@@ -21,6 +21,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,9 +34,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -59,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +72,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -79,15 +86,26 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import zone.ave.potg.core.Driver
+import zone.ave.potg.core.DriverChoice
+import zone.ave.potg.core.Drivers
 import zone.ave.potg.core.Duplex
 import zone.ave.potg.core.Halftone
+import zone.ave.potg.core.MediaType
 import zone.ave.potg.core.Paper
 import zone.ave.potg.core.PrintOptions
+import zone.ave.potg.core.PrinterModel
+import zone.ave.potg.core.Tray
 import zone.ave.potg.core.parsePageRange
 
 data class UiState(
-    val printers: List<UsbPrinter> = emptyList(),
+    val printers: List<Printer> = emptyList(),
     val selected: String? = null,
+    /** Printers seen on the network that have not been added. */
+    val nearby: List<NetworkPrinter> = emptyList(),
+    val contacting: Boolean = false,
+    val models: List<PrinterModel> = emptyList(),
+    val trays: List<Tray> = listOf(Tray.AUTO),
+    val mediaTypes: List<MediaType> = listOf(MediaType.PLAIN),
     val options: PrintOptions = PrintOptions(),
     val fit: Boolean = true,
     val range: String = "",
@@ -107,6 +125,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private var files: ImportedFiles? = null
     private var document: Document? = null
     private var previewJob: Job? = null
+    private var discovery: NetworkDiscovery? = null
 
     private val usbReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = refreshPrinters()
@@ -120,42 +139,116 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        stopDiscovery()
         app.unregisterReceiver(usbReceiver)
         document?.close()
         if (PrintJobs.isIdle()) files?.delete()
     }
 
-    fun refreshPrinters() {
-        val printers = UsbPrinters.list(app).distinctBy { it.key }
-        state.update { s ->
-            val keep = s.selected?.takeIf { key -> printers.any { it.key == key } || (BuildConfig.DEBUG && key == FILE_PRINTER) }
-            s.copy(printers = printers, selected = keep ?: printers.firstOrNull()?.key)
-        }
-        // Ask printers we may already talk to what they are.
-        for (printer in printers) if (printer.permitted && printer.deviceId == null && PrintJobs.isIdle()) identify(printer, false)
+    fun startDiscovery() {
+        if (discovery != null) return
+        discovery = NetworkDiscovery(app) { found ->
+            state.update { s -> s.copy(nearby = found.filter { new -> s.printers.none { it.key == new.key } }) }
+        }.also { it.start() }
     }
 
-    fun identify(printer: UsbPrinter, askPermission: Boolean = true) = viewModelScope.launch {
-        val error = withContext(Dispatchers.IO) {
-            try {
-                if (askPermission && !UsbPrinters.ensurePermission(app, printer.device)) "No permission to use the printer"
-                else {
-                    UsbPrinters.identify(app, printer.device)
-                    null
-                }
-            } catch (e: Exception) {
-                e.message
+    fun stopDiscovery() {
+        discovery?.stop()
+        discovery = null
+    }
+
+    fun refreshPrinters() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val printers = loadPrinters()
+            // Ask printers we may already talk to what they are.
+            for (printer in printers) {
+                if (printer.permitted && printer.deviceId == null && printer.link is Link.Usb && PrintJobs.isIdle()) identify(printer, false)
             }
         }
-        val printers = UsbPrinters.list(app).distinctBy { it.key }
-        state.update { it.copy(printers = printers, message = error ?: it.message) }
     }
 
-    fun select(key: String) = state.update { it.copy(selected = key) }
+    private fun loadPrinters(select: String? = null): List<Printer> {
+        val printers = Printers.list(app)
+        val drivers = Catalog.drivers(app)
+        state.update { s ->
+            val wanted = select ?: s.selected
+            val keep = wanted?.takeIf { key -> printers.any { it.key == key } || (BuildConfig.DEBUG && key == FILE_PRINTER) }
+            s.copy(
+                printers = printers,
+                selected = keep ?: printers.firstOrNull()?.key,
+                nearby = s.nearby.filter { new -> printers.none { it.key == new.key } },
+                models = drivers.models,
+            ).suitOptions(drivers)
+        }
+        return printers
+    }
 
-    fun setDriver(printer: UsbPrinter, driver: Driver?) {
-        UsbPrinters.setDriver(app, printer.key, driver)
-        refreshPrinters()
+    /** Offers what the printer's driver can do, and drops choices that it cannot. */
+    private fun UiState.suitOptions(drivers: Drivers): UiState {
+        val driver = printer?.driver ?: DriverChoice(Driver.HBP).takeIf { selected == FILE_PRINTER }
+        val trays = drivers.trays(driver)
+        val types = drivers.mediaTypes(driver)
+        return copy(
+            trays = trays, mediaTypes = types,
+            options = options.copy(
+                tray = options.tray.takeIf { it in trays } ?: Tray.AUTO,
+                mediaType = options.mediaType.takeIf { it in types } ?: MediaType.PLAIN,
+            ),
+        )
+    }
+
+    fun identify(printer: Printer, askPermission: Boolean = true) = viewModelScope.launch(Dispatchers.IO) {
+        val device = (printer.link as? Link.Usb)?.device ?: return@launch
+        val error = try {
+            if (askPermission && !UsbPrinters.ensurePermission(app, device)) "No permission to use the printer"
+            else {
+                UsbPrinters.identify(app, device)
+                null
+            }
+        } catch (e: Exception) {
+            e.message
+        }
+        loadPrinters()
+        if (error != null) state.update { it.copy(message = error) }
+    }
+
+    fun select(key: String) {
+        viewModelScope.launch(Dispatchers.IO) { loadPrinters(select = key) }
+    }
+
+    fun setDriver(printer: Printer, driver: DriverChoice?) {
+        viewModelScope.launch(Dispatchers.IO) {
+            Printers.setDriver(app, printer.key, driver)
+            loadPrinters()
+        }
+    }
+
+    fun addNearby(printer: NetworkPrinter) {
+        viewModelScope.launch(Dispatchers.IO) {
+            NetworkPrinters.save(app, printer)
+            loadPrinters(select = printer.key)
+        }
+    }
+
+    fun addAddress(address: String) {
+        state.update { it.copy(contacting = true, message = null) }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val printer = NetworkPrinters.fromAddress(app, address)
+                NetworkPrinters.save(app, printer)
+                loadPrinters(select = printer.key)
+            } catch (e: Exception) {
+                state.update { it.copy(message = e.message) }
+            }
+            state.update { it.copy(contacting = false) }
+        }
+    }
+
+    fun forget(printer: Printer) {
+        viewModelScope.launch(Dispatchers.IO) {
+            NetworkPrinters.forget(app, printer.key)
+            loadPrinters()
+        }
     }
 
     fun setOptions(options: PrintOptions) {
@@ -245,7 +338,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         val printer = s.printer
         viewModelScope.launch {
             // The foreground service may only start once we have access to the printer.
-            if (printer != null && !withContext(Dispatchers.IO) { UsbPrinters.ensurePermission(app, printer.device) }) {
+            val device = (printer?.link as? Link.Usb)?.device
+            if (device != null && !withContext(Dispatchers.IO) { UsbPrinters.ensurePermission(app, device) }) {
                 state.update { it.copy(message = "No permission to use the printer") }
                 return@launch
             }
@@ -273,6 +367,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         model.refreshPrinters()
+        model.startDiscovery()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        model.stopDiscovery()
     }
 
     private fun handle(intent: Intent) {
@@ -388,8 +488,9 @@ private fun Section(title: String, content: @Composable () -> Unit) = Column(ver
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PrinterSection(state: UiState, model: MainViewModel, onTestPage: () -> Unit, busy: Boolean) = Section("Printer") {
+    var adding by rememberSaveable { mutableStateOf(false) }
     if (state.printers.isEmpty()) {
-        Text("Connect a printer with a USB cable. Phones usually need a USB-C to USB-A adapter (OTG).")
+        Text("Connect a printer with a USB cable (phones usually need a USB-C to USB-A adapter), or add one from your network.")
     }
     if (state.printers.size > 1 || BuildConfig.DEBUG) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -405,30 +506,145 @@ private fun PrinterSection(state: UiState, model: MainViewModel, onTestPage: () 
             }
         }
     }
-    val printer = state.printer
-    if (printer != null) {
-        Text(printer.name, style = MaterialTheme.typography.bodyLarge)
-        if (!printer.permitted) {
-            Text("Android asks before an app may use a USB device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onClick = { model.identify(printer) }) { Text("Allow access") }
-        } else {
-            val automatic = printer.candidates.firstOrNull()?.label ?: "none found"
-            Choice(
-                "Driver",
-                printer.chosenDriver?.label ?: "Automatic: $automatic",
-                listOf<Driver?>(null) + printer.possible,
-                { it?.label ?: "Automatic: $automatic" },
-            ) { model.setDriver(printer, it) }
-            if (printer.driver == null) {
-                Text(
-                    "This printer did not name a language that potg speaks. You can try a driver by hand, " +
-                        "but the wrong one may print pages of garbage.",
-                    color = MaterialTheme.colorScheme.error,
+    state.printer?.let { PrinterDetails(it, state, model) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (state.selected != null) OutlinedButton(onClick = onTestPage, enabled = !busy) { Text("Print test page") }
+        OutlinedButton(onClick = { adding = true }) { Text("Add network printer") }
+    }
+    if (adding) {
+        AddPrinterDialog(
+            state,
+            onNearby = { model.addNearby(it); adding = false },
+            onAddress = { model.addAddress(it); adding = false },
+            onDismiss = { adding = false },
+        )
+    }
+    if (state.contacting) {
+        Text("Contacting the printer", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LinearProgressIndicator(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun PrinterDetails(printer: Printer, state: UiState, model: MainViewModel) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    var choosingModel by rememberSaveable { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(printer.name, style = MaterialTheme.typography.bodyLarge)
+            Text(printer.where, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (printer.link is Link.Network) TextButton(onClick = { model.forget(printer) }) { Text("Forget") }
+    }
+    if (!printer.permitted) {
+        Text("Android asks before an app may use a USB device.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Button(onClick = { model.identify(printer) }) { Text("Allow access") }
+        return@Column
+    }
+    val automatic = "Automatic: ${printer.candidates.firstOrNull()?.label ?: "none found"}"
+    // null stands for automatic, and Unit for choosing a model
+    val choices = listOf<Any?>(null) + printer.candidates.drop(1) + (printer.simpleDrivers - printer.candidates.toSet()) + Unit
+    Choice("Driver", printer.chosen?.label ?: automatic, choices, {
+        when (it) {
+            null -> automatic
+            is DriverChoice -> it.label
+            else -> "Choose a model…"
+        }
+    }) {
+        if (it is Unit) choosingModel = true else model.setDriver(printer, it as DriverChoice?)
+    }
+    if (printer.driver == null) {
+        Text(
+            "This printer did not name a language that potg speaks. You can choose its model or a driver by hand, " +
+                "but the wrong one may print pages of garbage.",
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    if (printer.driver?.model?.needsFirmware == true) {
+        Text(
+            "This printer loses its firmware when it is switched off, and potg cannot send it. " +
+                "It only prints after a computer with HP's driver has set it up.",
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
+    if (choosingModel) {
+        ModelDialog(
+            state.models,
+            onChoose = { model.setDriver(printer, DriverChoice(it.driver, it)); choosingModel = false },
+            onDismiss = { choosingModel = false },
+        )
+    }
+}
+
+@Composable
+private fun AddPrinterDialog(state: UiState, onNearby: (NetworkPrinter) -> Unit, onAddress: (String) -> Unit, onDismiss: () -> Unit) {
+    var address by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Add network printer") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (state.nearby.isEmpty()) {
+                    Text("Searching the network. Printers that are found appear here.")
+                }
+                state.nearby.forEach { printer ->
+                    Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onNearby(printer) }.padding(vertical = 12.dp)) {
+                        Text(printer.name)
+                        Text(
+                            printer.endpoints.first().host,
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = { address = it },
+                    label = { Text("Or enter an address") },
+                    placeholder = { Text("192.168.1.20") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
                 )
             }
-        }
+        },
+        confirmButton = { TextButton(onClick = { onAddress(address) }, enabled = address.isNotBlank()) { Text("Add") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+@Composable
+private fun ModelDialog(models: List<PrinterModel>, onChoose: (PrinterModel) -> Unit, onDismiss: () -> Unit) {
+    var search by rememberSaveable { mutableStateOf("") }
+    val matches = remember(search, models) {
+        val words = search.trim().split(' ').filter { it.isNotEmpty() }
+        models.filter { model -> words.all { model.name.contains(it, ignoreCase = true) } }
     }
-    if (state.selected != null) OutlinedButton(onClick = onTestPage, enabled = !busy) { Text("Print test page") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose a model") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    label = { Text("Search ${models.size} models") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                LazyColumn(Modifier.heightIn(max = 360.dp)) {
+                    items(matches, key = { "${it.driver}/${it.id}" }) { model ->
+                        Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onChoose(model) }.padding(vertical = 10.dp)) {
+                            Text(model.name)
+                            Text(
+                                model.driver.label,
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable
@@ -486,14 +702,21 @@ private fun OptionsSection(state: UiState, model: MainViewModel) = Section("Opti
         )
     }
     Choice("Paper", o.paper.label, Paper.entries, { it.label }) { model.setOptions(o.copy(paper = it)) }
+    if (state.trays.size > 1) Choice("Tray", o.tray.label, state.trays, { it.label }) { model.setOptions(o.copy(tray = it)) }
+    if (state.mediaTypes.size > 1) {
+        Choice("Paper type", o.mediaType.label, state.mediaTypes, { it.label }) { model.setOptions(o.copy(mediaType = it)) }
+    }
     Choice("Two-sided", o.duplex.label, Duplex.entries, { it.label }) { model.setOptions(o.copy(duplex = it)) }
     Choice("Quality", "${o.dpi} dpi", listOf(300, 600), { "$it dpi" }) { model.setOptions(o.copy(dpi = it)) }
     Toggle("Fit to paper", state.fit, model::setFit)
-    val driver = state.printer?.driver
-    if (driver == Driver.IPP || driver == Driver.URF) {
+    val driver = state.printer?.driver?.driver
+    if (driver in listOf(Driver.IPP, Driver.URF, Driver.GUTENPRINT, Driver.POSTSCRIPT)) {
         Toggle("Colour, if the printer has it", o.color) { model.setOptions(o.copy(color = it)) }
-    } else {
-        Toggle("Save toner", o.tonerSave) { model.setOptions(o.copy(tonerSave = it)) }
+    }
+    if (driver in listOf(null, Driver.HBP, Driver.PCL5, Driver.GUTENPRINT)) {
+        Toggle("Save toner or ink", o.tonerSave) { model.setOptions(o.copy(tonerSave = it)) }
+    }
+    if (driver in listOf(null, Driver.HBP, Driver.PCL5, Driver.FOO2ZJS)) {
         Choice("Greys", o.halftone.label, Halftone.entries, { it.label }) { model.setOptions(o.copy(halftone = it)) }
     }
 }

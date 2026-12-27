@@ -19,6 +19,7 @@ import android.print.PrinterInfo
 import android.printservice.PrintJob
 import android.printservice.PrintService
 import android.printservice.PrinterDiscoverySession
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import zone.ave.potg.core.Driver
 import zone.ave.potg.core.Duplex
@@ -26,8 +27,8 @@ import zone.ave.potg.core.Paper
 import zone.ave.potg.core.PrintOptions
 import zone.ave.potg.core.UrfCapabilities
 
-/** Makes USB printers available in Android's own print dialog. */
-class UsbPrintService : PrintService() {
+/** Makes printers available in Android's own print dialog. */
+class PotgPrintService : PrintService() {
     private val main = Handler(Looper.getMainLooper())
     private val running = HashMap<android.print.PrintJobId, PrintJobs.Job>()
 
@@ -95,6 +96,7 @@ class UsbPrintService : PrintService() {
             override fun onReceive(context: Context, intent: Intent) = refresh()
         }
         private var listening = false
+        private var destroyed = false
 
         override fun onStartPrinterDiscovery(priorityList: List<PrinterId>) {
             if (!listening) {
@@ -114,10 +116,21 @@ class UsbPrintService : PrintService() {
         override fun onValidatePrinters(printerIds: List<PrinterId>) = refresh()
         override fun onStartPrinterStateTracking(printerId: PrinterId) = refresh()
         override fun onStopPrinterStateTracking(printerId: PrinterId) = Unit
-        override fun onDestroy() = onStopPrinterDiscovery()
+        override fun onDestroy() {
+            destroyed = true
+            onStopPrinterDiscovery()
+        }
 
+        /** Listing printers reads files, so it happens on another thread. */
         private fun refresh() {
-            val found = UsbPrinters.list(this@UsbPrintService).distinctBy { it.key }.map(::describe).toMutableList()
+            thread(name = "list printers") {
+                val list = Printers.list(this@PotgPrintService)
+                main.post { if (!destroyed) show(list) }
+            }
+        }
+
+        private fun show(list: List<Printer>) {
+            val found = list.map(::describe).toMutableList()
             if (BuildConfig.DEBUG) {
                 val id = generatePrinterId(FILE_PRINTER)
                 found += PrinterInfo.Builder(id, "File (debug)", PrinterInfo.STATUS_IDLE)
@@ -128,17 +141,17 @@ class UsbPrintService : PrintService() {
             addPrinters(found)
         }
 
-        private fun describe(printer: UsbPrinter): PrinterInfo {
+        private fun describe(printer: Printer): PrinterInfo {
             val id = generatePrinterId(printer.key)
             val urf = UrfCapabilities(printer.deviceId?.urf)
-            val color = when (printer.driver) {
-                Driver.HBP, Driver.PCL5 -> false
+            val color = when (printer.driver?.driver) {
+                Driver.HBP, Driver.PCL5, Driver.FOO2ZJS, null -> false
                 Driver.URF, Driver.IPP -> printer.deviceId?.urf == null || urf.color
-                null -> false
+                Driver.GUTENPRINT, Driver.POSTSCRIPT -> true
             }
             val duplex = printer.deviceId?.urf == null || urf.duplex
             return PrinterInfo.Builder(id, printer.name, PrinterInfo.STATUS_IDLE)
-                .setDescription("USB")
+                .setDescription(printer.where)
                 .setCapabilities(capabilities(id, color, duplex))
                 .build()
         }
@@ -149,7 +162,7 @@ class UsbPrintService : PrintService() {
                 Paper.B5 to MediaSize.JIS_B5, Paper.LETTER to MediaSize.NA_LETTER, Paper.LEGAL to MediaSize.NA_LEGAL,
                 Paper.C5 to MediaSize.ISO_C5,
             )
-            val default = Settings.paper(this@UsbPrintService)
+            val default = Settings.paper(this@PotgPrintService)
             return PrinterCapabilitiesInfo.Builder(id).apply {
                 sizes.forEach { (paper, size) -> addMediaSize(size, paper == default) }
                 if (default !in sizes) addMediaSize(MediaSize.ISO_A4, true)

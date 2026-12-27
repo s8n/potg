@@ -3,8 +3,54 @@ package zone.ave.potg.core
 
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.File
 
 class ModelTest {
+    private val drivers = Drivers.load(
+        File("../app/src/main/assets/foo2zjs.tsv").readText(),
+        File("../app/src/main/assets/gutenprint.tsv").readText(),
+    )
+
+    private fun candidates(id: DeviceId?, hasRaw: Boolean, hasIpp: Boolean) = drivers.candidates(id, hasRaw, hasIpp).map { it.driver }
+
+    private fun first(id: String) = drivers.candidates(DeviceId.parse(id), hasRaw = true, hasIpp = false).firstOrNull()
+
+    @Test
+    fun `finds older printers by what they report`() {
+        fun model(id: String) = first(id)?.model?.name
+        assertEquals("HP LaserJet Pro P1102", model("MFG:Hewlett-Packard;MDL:HP LaserJet Professional P1102;CMD:ZJS,PJL,ACL,HTTP;"))
+        assertEquals("Samsung ML-1670", model("MFG:Samsung;MDL:ML-1670 Series;CMD:SPLC;"))
+        assertEquals("Epson Stylus Photo R300", model("MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX;MDL:Stylus Photo R300;CLS:PRINTER;"))
+        assertEquals("Canon PIXMA iP4000", model("MFG:Canon;CMD:BJL,BJRaster3,BSCCe;MDL:iP4000;CLS:PRINTER;"))
+        assertEquals("HP LaserJet 4", model("MFG:HP;MDL:LaserJet 4;CMD:PCL;"))
+        assertNull(model("MFG:Acme;MDL:Unknown 1;CMD:ACME;"))
+        assertTrue(first("MFG:HP;MDL:HP LaserJet P1005;CMD:ACL;")!!.model!!.needsFirmware)
+        assertEquals(Driver.POSTSCRIPT, first("MFG:Acme;MDL:PS 1;CMD:PJL,POSTSCRIPT;")!!.driver)
+    }
+
+    @Test
+    fun `driver choices survive being stored`() {
+        for (id in listOf("MFG:Brother;CMD:HBP;", "MFG:Samsung;MDL:CLP-310 Series;", "MFG:EPSON;MDL:Stylus Photo R300;")) {
+            val choice = first(id)!!
+            assertEquals(choice, drivers.restore(choice.key))
+            assertTrue(Tray.AUTO in drivers.trays(choice) && MediaType.PLAIN in drivers.mediaTypes(choice))
+        }
+        for (bad in listOf(null, "", "NOPE", "GUTENPRINT/nope", "GUTENPRINT")) assertNull(drivers.restore(bad))
+        assertEquals(drivers.models.size, drivers.models.map { DriverChoice(it.driver, it).key }.toSet().size)
+    }
+
+    @Test
+    fun `foo2zjs jobs are complete`() {
+        for (model in drivers.models.filter { it.driver == Driver.FOO2ZJS }) {
+            for (tray in drivers.trays(DriverChoice(model.driver, model))) {
+                for (type in drivers.mediaTypes(DriverChoice(model.driver, model))) {
+                    val job = drivers.foo2zjs(PrintOptions(tray = tray, mediaType = type), model)
+                    assertFalse("$model", job.arguments.any { it.contains('{') || it.isEmpty() })
+                }
+            }
+        }
+    }
+
     private val brother = DeviceId.parse(
         "MFG:Brother;CMD:PJL,HBP,URF;MDL:MFC-L2800DW;CLS:PRINTER;CID:Brother Laser Type1;" +
             "URF:W8,CP1,IS4-1,MT1-3-4-5-8,OB10,PQ3-4-5,RS300-600-1200,V1.5,DM1;",
@@ -19,8 +65,8 @@ class ModelTest {
         assertEquals(listOf(300, 600, 1200), urf.resolutions)
         assertEquals(SheetBack.NORMAL, urf.sheetBack)
         assertTrue(urf.duplex && urf.gray && !urf.color)
-        assertEquals(listOf(Driver.HBP, Driver.URF), Drivers.candidates(brother, hasRaw = true, hasIpp = false))
-        assertEquals(listOf(Driver.HBP, Driver.IPP, Driver.URF), Drivers.candidates(brother, hasRaw = true, hasIpp = true))
+        assertEquals(listOf(Driver.HBP, Driver.URF), candidates(brother, hasRaw = true, hasIpp = false))
+        assertEquals(listOf(Driver.HBP, Driver.IPP, Driver.URF), candidates(brother, hasRaw = true, hasIpp = true))
     }
 
     @Test
@@ -28,10 +74,10 @@ class ModelTest {
         val id = DeviceId.parse("\n mfg: HP ;\r\nCOMMAND SET:PCL5e, PJL;MODEL:X;junk;")
         assertEquals("HP", id.make)
         assertEquals("X", id.model)
-        assertEquals(listOf(Driver.PCL5), Drivers.candidates(id, hasRaw = true, hasIpp = false))
+        assertEquals(listOf(Driver.PCL5), candidates(id, hasRaw = true, hasIpp = false))
         assertEquals("MFG:a;", DeviceId.textFromReply("\u0000\u0008MFG:a;\u0000\u0000".toByteArray(), 10))
         assertNull(DeviceId.textFromReply(ByteArray(2), 2))
-        assertEquals(emptyList<Driver>(), Drivers.candidates(null, hasRaw = true, hasIpp = false))
+        assertEquals(emptyList<Driver>(), candidates(null, hasRaw = true, hasIpp = false))
     }
 
     @Test

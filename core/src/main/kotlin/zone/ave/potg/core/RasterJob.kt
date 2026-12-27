@@ -30,6 +30,9 @@ interface PageEncoder {
 
     /** Leaves the printer in a usable state after [Rows.read] threw in the middle of a page. */
     fun abortPage(out: OutputStream)
+
+    /** Frees whatever the encoder holds. Always called, however the job ended. */
+    fun close() = Unit
 }
 
 object RasterJob {
@@ -51,9 +54,26 @@ object RasterJob {
         val padded: List<Int?> =
             if (duplex && options.copies > 1 && pages.size % 2 == 1) pages + null else pages
         val sequence = List(options.copies.coerceAtLeast(1)) { padded }.flatten()
-        val blank = Rows { _, row -> row.fill(-1) }
 
         if (cancelled()) throw PrintCancelled()
+        try {
+            writePages(out, encoder, source, sequence, options, cancelled, onPage)
+        } finally {
+            encoder.close()
+        }
+    }
+
+    private fun writePages(
+        out: OutputStream,
+        encoder: PageEncoder,
+        source: PageSource,
+        sequence: List<Int?>,
+        options: PrintOptions,
+        cancelled: () -> Boolean,
+        onPage: (done: Int, total: Int) -> Unit,
+    ) {
+        val duplex = options.duplex != Duplex.NONE
+        val blank = Rows { _, row -> row.fill(-1) }
         encoder.begin(out, sequence.size)
         sequence.forEachIndexed { index, page ->
             if (cancelled()) {

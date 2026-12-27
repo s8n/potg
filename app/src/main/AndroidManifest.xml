@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- There is deliberately no INTERNET permission here. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-feature android:name="android.hardware.usb.host" android:required="false" />
 
+    <!-- Android has no permission for just the local network. NetworkPrinters.open() refuses other addresses. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Lets the foreground service run for network printers too, not just while a USB printer is attached. -->
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -51,7 +54,7 @@
             android:foregroundServiceType="connectedDevice" />
 
         <service
-            android:name=".UsbPrintService"
+            android:name=".PotgPrintService"
             android:exported="true"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_PRINT_SERVICE">

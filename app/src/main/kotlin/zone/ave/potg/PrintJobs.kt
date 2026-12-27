@@ -11,11 +11,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import zone.ave.potg.core.Driver
+import zone.ave.potg.core.DriverChoice
+import zone.ave.potg.core.Foo2zjsEncoder
+import zone.ave.potg.core.GutenprintEncoder
 import zone.ave.potg.core.HbpEncoder
 import zone.ave.potg.core.IppClient
 import zone.ave.potg.core.IppPrinter
 import zone.ave.potg.core.PageEncoder
 import zone.ave.potg.core.Pcl5Encoder
+import zone.ave.potg.core.PostScriptEncoder
 import zone.ave.potg.core.PrintCancelled
 import zone.ave.potg.core.PrintOptions
 import zone.ave.potg.core.RasterJob
@@ -127,37 +131,73 @@ object PrintJobs {
                 return
             }
 
-            var printer = UsbPrinters.find(context, job.printerKey) ?: throw IOException("The printer is not connected")
-            if (!printer.permitted) onStatus("Waiting for permission to use the printer")
-            if (!UsbPrinters.ensurePermission(context, printer.device, stopped)) {
-                throw if (stopped()) PrintCancelled() else IOException("No permission to use the printer")
-            }
-            printer = UsbPrinters.identify(context, printer.device) ?: throw IOException("The printer is not connected")
-            val driver = printer.driver
-                ?: throw IOException("potg does not know this printer's language. You can choose a driver by hand in the app.")
-
-            UsbPrinters.connect(context, printer.device, driver == Driver.IPP, stopped, onStatus).use { connection ->
-                if (driver == Driver.IPP) {
-                    val ipp = IppPrinter(IppClient(connection.input, connection.output))
-                    ipp.print(source, pages, job.options, stopped, onPage, onStatus)
-                } else {
-                    val encoder = rawEncoder(driver, job.options, printer)
-                    RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
-                    // Some printers drop what they have not processed yet when the interface is released.
-                    Thread.sleep(2000)
-                    connection.problem()?.let { throw IOException("The job was sent, but: $it") }
+            var printer = Printers.find(context, job.printerKey) ?: throw IOException("The printer is not connected")
+            when (val link = printer.link) {
+                is Link.Usb -> {
+                    if (!printer.permitted) onStatus("Waiting for permission to use the printer")
+                    if (!UsbPrinters.ensurePermission(context, link.device, stopped)) {
+                        throw if (stopped()) PrintCancelled() else IOException("No permission to use the printer")
+                    }
+                    printer = UsbPrinters.identify(context, link.device) ?: throw IOException("The printer is not connected")
+                    val driver = driverOf(printer)
+                    UsbPrinters.connect(context, link.device, driver.driver == Driver.IPP, stopped, onStatus).use { connection ->
+                        if (driver.driver == Driver.IPP) {
+                            IppPrinter(IppClient(connection.input, connection.output))
+                                .print(source, pages, job.options, stopped, onPage, onStatus)
+                        } else {
+                            val encoder = rawEncoder(context, driver, job.options, printer)
+                            RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
+                            // Some printers drop what they have not processed yet when the interface is released.
+                            Thread.sleep(2000)
+                            connection.problem()?.let { throw IOException("The job was sent, but: $it") }
+                        }
+                    }
+                }
+                is Link.Network -> {
+                    val driver = driverOf(printer)
+                    onStatus("Connecting")
+                    if (driver.driver == Driver.IPP) {
+                        connect(context, link.printer) { NetworkPrinters.openIpp(context, it, stopped, onStatus) }.use { (_, client) ->
+                            IppPrinter(client).print(source, pages, job.options, stopped, onPage, onStatus)
+                        }
+                    } else {
+                        // Before connecting, as this may find that the options do not suit the printer.
+                        val encoder = rawEncoder(context, driver, job.options, printer)
+                        connect(context, link.printer) { NetworkPrinters.openRaw(it, stopped, onStatus) }.use { connection ->
+                            RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
+                        }
+                    }
                 }
             }
         }
     }
 
-    private fun rawEncoder(driver: Driver, options: PrintOptions, printer: UsbPrinter): PageEncoder = when (driver) {
-        Driver.HBP -> HbpEncoder(options)
-        Driver.PCL5 -> Pcl5Encoder(options)
-        Driver.URF, Driver.IPP -> {
-            val urf = UrfCapabilities(printer.deviceId?.urf)
-            val dpi = pickResolution(options.dpi, urf.resolutions)
-            UrfEncoder(options.copy(dpi = dpi), urf.color && (options.color || !urf.gray), urf.sheetBack, raw = true)
-        }
+    private fun driverOf(printer: Printer) = printer.driver
+        ?: throw IOException("potg does not know this printer's language. You can choose a driver by hand in the app.")
+
+    /** Opens a connection, looking for the printer's new address if the old one does not work. */
+    private fun <T> connect(context: Context, printer: NetworkPrinter, open: (NetworkPrinter) -> T): T = try {
+        open(printer)
+    } catch (e: IOException) {
+        val moved = NetworkPrinters.refresh(context, printer)
+        if (moved.endpoints == printer.endpoints) throw IOException("Cannot reach the printer: ${e.message}", e)
+        open(moved)
     }
+
+    private fun rawEncoder(context: Context, choice: DriverChoice, options: PrintOptions, printer: Printer): PageEncoder =
+        when (choice.driver) {
+            Driver.HBP -> HbpEncoder(options)
+            Driver.PCL5 -> Pcl5Encoder(options)
+            Driver.POSTSCRIPT -> PostScriptEncoder(options, options.color)
+            Driver.FOO2ZJS -> {
+                val foo2zjs = Catalog.drivers(context).foo2zjs(options, choice.model!!)
+                Foo2zjsEncoder(options, foo2zjs, Catalog.program(context, foo2zjs.program))
+            }
+            Driver.GUTENPRINT -> GutenprintEncoder(options, choice.model!!, Catalog.program(context, "gutenprint_filter"))
+            Driver.URF, Driver.IPP -> {
+                val urf = UrfCapabilities(printer.deviceId?.urf)
+                val dpi = pickResolution(options.dpi, urf.resolutions)
+                UrfEncoder(options.copy(dpi = dpi), urf.color && (options.color || !urf.gray), urf.sheetBack, raw = true)
+            }
+        }
 }

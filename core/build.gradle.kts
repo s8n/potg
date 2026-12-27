@@ -16,3 +16,8 @@ kotlin {
 dependencies {
     testImplementation(libs.junit)
 }
+
+tasks.test {
+    // ExternalTest runs only if this points at the native drivers built for this computer.
+    inputs.property("drivers", providers.environmentVariable("POTG_DRIVERS").orElse(""))
+}

@@ -23,29 +23,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import zone.ave.potg.core.DeviceId
-import zone.ave.potg.core.Driver
-import zone.ave.potg.core.Drivers
 import zone.ave.potg.core.PrintCancelled
-
-/** What is known about an attached printer. [deviceId] is null until the printer has been asked for it. */
-data class UsbPrinter(
-    val device: UsbDevice,
-    val name: String,
-    val permitted: Boolean,
-    val deviceId: DeviceId?,
-    val hasRaw: Boolean,
-    val hasIpp: Boolean,
-    val chosenDriver: Driver?,
-) {
-    /** Stays the same when the printer is plugged in again, unlike [UsbDevice.getDeviceName]. */
-    val key get() = UsbPrinters.key(device)
-    val candidates get() = Drivers.candidates(deviceId, hasRaw, hasIpp)
-    val driver get() = chosenDriver ?: candidates.firstOrNull()
-
-    /** Drivers the user may force, whether or not the printer claims to understand them. */
-    val possible
-        get() = Driver.entries.filter { if (it == Driver.IPP) hasIpp else hasRaw }
-}
 
 private class Port(val iface: UsbInterface, val out: UsbEndpoint, val input: UsbEndpoint?) {
     val ipp get() = iface.interfaceProtocol == 4
@@ -57,35 +35,26 @@ object UsbPrinters {
     fun key(device: UsbDevice) = "%04x:%04x".format(device.vendorId, device.productId)
 
     private fun manager(context: Context) = context.getSystemService(UsbManager::class.java)
-    private fun prefs(context: Context) = context.getSharedPreferences("printers", Context.MODE_PRIVATE)
 
-    fun list(context: Context): List<UsbPrinter> {
+    fun list(context: Context): List<Printer> {
         val usb = manager(context) ?: return emptyList()
         return usb.deviceList.values.sortedBy { it.deviceName }.mapNotNull { describe(context, usb, it) }
     }
 
-    fun find(context: Context, key: String) = list(context).firstOrNull { it.key == key }
-
-    private fun describe(context: Context, usb: UsbManager, device: UsbDevice): UsbPrinter? {
+    private fun describe(context: Context, usb: UsbManager, device: UsbDevice): Printer? {
         val ports = ports(device)
         if (ports.isEmpty()) return null
         val key = key(device)
-        val id = prefs(context).getString("id/$key", null)?.let(DeviceId::parse)
+        val id = Printers.prefs(context).getString("id/$key", null)?.let(DeviceId::parse)
         val model = id?.model ?: device.productName ?: "USB printer $key"
         val make = id?.make ?: device.manufacturerName
         val name = if (make == null || model.startsWith(make, ignoreCase = true)) model else "$make $model"
-        return UsbPrinter(
-            device, name, usb.hasPermission(device), id,
-            hasRaw = ports.any { !it.ipp },
-            hasIpp = ports.any { it.ipp },
-            chosenDriver = prefs(context).getString("driver/$key", null)?.let { name ->
-                Driver.entries.firstOrNull { it.name == name }
-            },
+        val hasRaw = ports.any { !it.ipp }
+        val hasIpp = ports.any { it.ipp }
+        return Printer(
+            key, name, Link.Usb(device), usb.hasPermission(device), id, hasRaw, hasIpp,
+            Printers.chosenDriver(context, key), Catalog.drivers(context).candidates(id, hasRaw, hasIpp),
         )
-    }
-
-    fun setDriver(context: Context, key: String, driver: Driver?) = prefs(context).edit {
-        if (driver == null) remove("driver/$key") else putString("driver/$key", driver.name)
     }
 
     /** Every alternate setting is a separate [UsbInterface] here. */
@@ -127,14 +96,14 @@ object UsbPrinters {
     }
 
     /** Asks the printer for its device ID and remembers it. Needs permission; blocks. */
-    fun identify(context: Context, device: UsbDevice): UsbPrinter? {
+    fun identify(context: Context, device: UsbDevice): Printer? {
         val usb = manager(context)
         synchronized(UsbPrinters) {
             val connection = usb.openDevice(device) ?: throw IOException("Cannot open the printer")
             try {
                 val ids = ports(device).mapNotNull { readDeviceId(connection, it) }
                 val best = ids.firstOrNull { !isFax(it) } ?: ids.firstOrNull()
-                if (best != null) prefs(context).edit { putString("id/${key(device)}", best) }
+                if (best != null) Printers.prefs(context).edit { putString("id/${key(device)}", best) }
             } finally {
                 connection.close()
             }
@@ -198,9 +167,8 @@ class UsbPrinterConnection internal constructor(
     private val inEndpoint: UsbEndpoint?,
     private val cancelled: () -> Boolean,
     private val onStall: (String?) -> Unit,
-) : AutoCloseable {
-    /** The printer's own idea of what is wrong, or null. Not every printer reports this. */
-    fun problem(): String? {
+) : PrinterConnection {
+    override fun problem(): String? {
         val status = ByteArray(1)
         val index = iface.id
         if (connection.controlTransfer(0xA1, 1, 0, index, status, 1, 1000) != 1) return null
@@ -212,7 +180,7 @@ class UsbPrinterConnection internal constructor(
         }
     }
 
-    val output: OutputStream = object : OutputStream() {
+    override val output: OutputStream = object : OutputStream() {
         private val buffer = ByteBuffer.allocateDirect(16384)
         private var endsOnFullPacket = false
 
@@ -252,7 +220,7 @@ class UsbPrinterConnection internal constructor(
         }
     }
 
-    val input: InputStream = object : InputStream() {
+    override val input: InputStream = object : InputStream() {
         private val buffer = ByteBuffer.allocateDirect(16384).apply { limit(0) }
 
         override fun read(): Int {

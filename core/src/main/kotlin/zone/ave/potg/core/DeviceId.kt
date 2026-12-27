@@ -36,22 +36,106 @@ class DeviceId(private val fields: Map<String, String>) {
 
 enum class Driver(val label: String) {
     HBP("Brother laser (HBP)"),
+    IPP("IPP (AirPrint, Mopria)"),
+    FOO2ZJS("foo2zjs"),
+    GUTENPRINT("Gutenprint"),
     PCL5("PCL 5 (mono)"),
+    POSTSCRIPT("PostScript"),
     URF("AirPrint raster (URF)"),
-    IPP("IPP over USB"),
 }
 
-object Drivers {
-    private val PCL = setOf("PCL", "PCL5", "PCL5E", "PCL5C", "PCL 5", "PCL 5E", "PCL 5C")
+/** A driver, and for the drivers that need to be told the printer's model, which one. */
+data class DriverChoice(val driver: Driver, val model: PrinterModel? = null) {
+    val label get() = if (model == null) driver.label else "${model.name} (${driver.label})"
+
+    /** Survives being stored; see [Drivers.restore]. */
+    val key get() = if (model == null) driver.name else "${driver.name}/${model.id}"
+}
+
+/** A printer that one of the external drivers knows. */
+data class PrinterModel(val driver: Driver, val id: String, val name: String, val needsFirmware: Boolean = false)
+
+/** Knows which printers can be driven, and how. */
+class Drivers(private val foo2zjs: Foo2zjsTable, gutenprint: List<PrinterModel>, gutenprintIds: Map<String, String>) {
+    val models: List<PrinterModel> = (foo2zjs.models + gutenprint).sortedBy { it.name.lowercase() }
+
+    private val byName = HashMap<String, MutableList<PrinterModel>>().also { index ->
+        fun add(model: PrinterModel, name: String) = index.getOrPut(normalize(name)) { mutableListOf() }.let { if (model !in it) it += model }
+        // foo2zjs goes first: where both know a printer, Gutenprint only has a generic entry for it.
+        for (model in foo2zjs.models) {
+            add(model, model.name)
+            foo2zjs.reportedName(model)?.let { add(model, it) }
+        }
+        for (model in gutenprint) {
+            add(model, model.name)
+            val id = DeviceId.parse(gutenprintIds[model.id].orEmpty())
+            if (id.model != null) add(model, "${id.make.orEmpty()} ${id.model}")
+        }
+    }
 
     /** Drivers that should work, best first. */
-    fun candidates(id: DeviceId?, hasRaw: Boolean, hasIpp: Boolean): List<Driver> = buildList {
+    fun candidates(id: DeviceId?, hasRaw: Boolean, hasIpp: Boolean): List<DriverChoice> = buildList {
         val commands = id?.commands.orEmpty()
         val brother = id?.make.orEmpty().startsWith("brother", ignoreCase = true)
-        if (hasRaw && brother && commands.any { it == "HBP" || it == "XL2HB" }) add(Driver.HBP)
-        if (hasIpp) add(Driver.IPP)
-        if (hasRaw && commands.any { it in PCL }) add(Driver.PCL5)
-        if (hasRaw && (id?.urf != null || "URF" in commands)) add(Driver.URF)
+        if (hasRaw && brother && commands.any { it == "HBP" || it == "XL2HB" }) add(DriverChoice(Driver.HBP))
+        if (hasIpp) add(DriverChoice(Driver.IPP))
+        if (hasRaw) {
+            if (id?.model != null) {
+                byName[normalize("${id.make.orEmpty()} ${id.model}")].orEmpty().forEach { add(DriverChoice(it.driver, it)) }
+            }
+            if (commands.any { it in PCL }) add(DriverChoice(Driver.PCL5))
+            if (commands.any { it.startsWith("POSTSCRIPT") || it == "PS" || it.startsWith("BR-SCRIPT") }) add(DriverChoice(Driver.POSTSCRIPT))
+            if (id?.urf != null || "URF" in commands) add(DriverChoice(Driver.URF))
+        }
+    }
+
+    fun restore(key: String?): DriverChoice? {
+        val driver = Driver.entries.firstOrNull { it.name == key?.substringBefore('/') } ?: return null
+        if (driver != Driver.FOO2ZJS && driver != Driver.GUTENPRINT) return DriverChoice(driver)
+        val id = key!!.substringAfter('/')
+        return models.firstOrNull { it.driver == driver && it.id == id }?.let { DriverChoice(driver, it) }
+    }
+
+    fun foo2zjs(options: PrintOptions, model: PrinterModel) = foo2zjs.job(options, model)
+
+    fun trays(choice: DriverChoice?): List<Tray> = when (choice?.driver) {
+        Driver.FOO2ZJS -> foo2zjs.trays(choice.model!!)
+        Driver.URF, null -> listOf(Tray.AUTO)
+        Driver.POSTSCRIPT -> listOf(Tray.AUTO, Tray.MANUAL)
+        else -> Tray.entries
+    }
+
+    fun mediaTypes(choice: DriverChoice?): List<MediaType> = when (choice?.driver) {
+        Driver.HBP -> MediaType.entries.filter { it.pjl != null }
+        Driver.FOO2ZJS -> foo2zjs.mediaTypes(choice.model!!)
+        Driver.IPP -> MediaType.entries
+        Driver.GUTENPRINT -> MediaType.entries.filter { it.gutenprint.isNotEmpty() }
+        Driver.PCL5 -> listOf(
+            MediaType.PLAIN, MediaType.BOND, MediaType.RECYCLED, MediaType.ENVELOPE, MediaType.LABELS, MediaType.TRANSPARENCY,
+        )
+        Driver.POSTSCRIPT, Driver.URF, null -> listOf(MediaType.PLAIN)
+    }
+
+    companion object {
+        private val PCL = setOf("PCL", "PCL5", "PCL5E", "PCL5C", "PCL 5", "PCL 5E", "PCL 5C")
+
+        /** Reads the output of `gutenprint_filter list`. */
+        fun load(foo2zjs: String, gutenprint: String): Drivers {
+            val rows = gutenprint.lineSequence().filter { it.isNotEmpty() }.map { it.split('\t') }.toList()
+            return Drivers(
+                Foo2zjsTable(foo2zjs),
+                rows.map { PrinterModel(Driver.GUTENPRINT, it[0], it[1]) },
+                rows.associate { it[0] to it[2] },
+            )
+        }
+
+        /** "Hewlett-Packard HP LaserJet P1005 Series" and "HP LaserJet P1005" both become "hplaserjetp1005". */
+        internal fun normalize(name: String): String {
+            val words = name.lowercase().replace("hewlett-packard", "hp").replace("seiko epson", "epson")
+                .split(Regex("[^a-z0-9+]+")).filter { it.isNotEmpty() && it != "series" }
+            // The make is often part of the model name as well.
+            return words.filterIndexed { i, word -> i == 0 || word != words[0] }.joinToString("")
+        }
     }
 }
 
