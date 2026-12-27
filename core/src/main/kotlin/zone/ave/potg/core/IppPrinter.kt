@@ -2,6 +2,7 @@
 package zone.ave.potg.core
 
 import java.io.IOException
+import kotlin.math.roundToInt
 
 /** Prints one job to an IPP printer and waits until the printer says how it went. */
 class IppPrinter(private val client: IppClient) {
@@ -21,6 +22,13 @@ class IppPrinter(private val client: IppClient) {
         val options = if (requested.duplex.ipp in sides) requested else requested.copy(duplex = Duplex.NONE)
         val (encoder, format) = encoderFor(printer, options)
 
+        val mediaSource = options.tray.takeIf { it != Tray.AUTO }?.let {
+            choose("tray \"${it.label}\"", it.ipp, printer.strings("media-source-supported"))
+        }
+        val mediaType = options.mediaType.takeIf { it != MediaType.PLAIN }?.let {
+            choose("paper type \"${it.label}\"", it.ipp, printer.strings("media-type-supported"))
+        }
+
         var stopped = false
         val job = client.request(
             IppClient.PRINT_JOB,
@@ -29,7 +37,19 @@ class IppPrinter(private val client: IppClient) {
                 mimeType("document-format", format)
             },
             jobAttributes = {
-                keywords("media", options.paper.pwg)
+                if (mediaSource == null && mediaType == null) {
+                    keywords("media", options.paper.pwg)
+                } else {
+                    collection("media-col") {
+                        collection("media-size") {
+                            // In hundredths of a millimetre
+                            integer("x-dimension", (options.paper.widthPt / 72 * 2540).roundToInt())
+                            integer("y-dimension", (options.paper.heightPt / 72 * 2540).roundToInt())
+                        }
+                        mediaSource?.let { keyword("media-source", it) }
+                        mediaType?.let { keyword("media-type", it) }
+                    }
+                }
                 if (sides.isNotEmpty()) keywords("sides", options.duplex.ipp)
                 if (printer.strings("print-color-mode-supported").isNotEmpty()) {
                     keywords("print-color-mode", if (encoder.channels == 3) "color" else "monochrome")
@@ -53,6 +73,10 @@ class IppPrinter(private val client: IppClient) {
         if (id == null) return
         waitFor(id, cancelled, onStatus, pollMillis)
     }
+
+    /** Printing on the wrong paper is worse than not printing, so an unknown tray or type is an error. */
+    private fun choose(what: String, names: List<String>, supported: List<String>) =
+        names.firstOrNull { it in supported } ?: throw IOException("The printer has no $what")
 
     private fun encoderFor(printer: IppResponse, options: PrintOptions): Pair<PageEncoder, String> {
         val formats = printer.strings("document-format-supported")

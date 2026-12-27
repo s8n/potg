@@ -23,8 +23,14 @@ class IppResponse(val status: Int, private val attributes: Map<String, List<Any>
     data class Resolution(val dpi: Int)
 }
 
-/** IPP over HTTP/1.1 on a pair of streams, enough to print to one printer over USB. */
-class IppClient(input: InputStream, private val out: OutputStream) {
+/** IPP over HTTP/1.1 on a pair of streams, enough to print to one printer. */
+class IppClient(
+    input: InputStream,
+    private val out: OutputStream,
+    private val host: String = "localhost",
+    private val path: String = "/ipp/print",
+    private val scheme: String = "ipp",
+) {
     private val input = input.buffered()
     private var requestId = 0
 
@@ -34,7 +40,7 @@ class IppClient(input: InputStream, private val out: OutputStream) {
         jobAttributes: (IppWriter.() -> Unit)? = null,
         document: ((OutputStream) -> Unit)? = null,
     ): IppResponse {
-        val writer = IppWriter(operation, ++requestId)
+        val writer = IppWriter(operation, ++requestId, "$scheme://$host$path")
         writer.operationAttributes()
         if (jobAttributes != null) {
             writer.group(IppWriter.JOB)
@@ -44,7 +50,7 @@ class IppClient(input: InputStream, private val out: OutputStream) {
 
         val length = if (document == null) "Content-Length: ${body.size}" else "Transfer-Encoding: chunked"
         out.ascii(
-            "POST /ipp/print HTTP/1.1\r\nHost: localhost\r\nUser-Agent: potg\r\n" +
+            "POST $path HTTP/1.1\r\nHost: $host\r\nUser-Agent: potg\r\n" +
                 "Content-Type: application/ipp\r\n$length\r\n\r\n",
         )
         if (document == null) {
@@ -160,7 +166,7 @@ class IppClient(input: InputStream, private val out: OutputStream) {
     }
 }
 
-class IppWriter internal constructor(operation: Int, requestId: Int) {
+class IppWriter internal constructor(operation: Int, requestId: Int, printerUri: String) {
     private val bytes = ByteArrayOutputStream()
 
     init {
@@ -170,7 +176,7 @@ class IppWriter internal constructor(operation: Int, requestId: Int) {
         group(OPERATION)
         value(0x47, "attributes-charset", "utf-8")
         value(0x48, "attributes-natural-language", "en")
-        value(0x45, "printer-uri", "ipp://localhost/ipp/print")
+        value(0x45, "printer-uri", printerUri)
         value(0x42, "requesting-user-name", "potg")
     }
 
@@ -186,15 +192,16 @@ class IppWriter internal constructor(operation: Int, requestId: Int) {
 
     internal fun group(tag: Int) = bytes.write(tag)
 
-    private fun value(tag: Int, name: String, text: String) {
+    private fun raw(tag: Int, name: String, value: ByteArray) {
         bytes.write(tag)
         val n = name.toByteArray()
         short(n.size)
         bytes.write(n)
-        val t = text.toByteArray()
-        short(t.size)
-        bytes.write(t)
+        short(value.size)
+        bytes.write(value)
     }
+
+    private fun value(tag: Int, name: String, text: String) = raw(tag, name, text.toByteArray())
 
     fun name(name: String, value: String) = value(0x42, name, value)
     fun mimeType(name: String, value: String) = value(0x49, name, value)
@@ -208,6 +215,34 @@ class IppWriter internal constructor(operation: Int, requestId: Int) {
         bytes.write(n)
         short(4)
         int(value)
+    }
+
+    /** A collection attribute. Inside [members], names are those of the collection's members. */
+    fun collection(name: String, members: IppCollection.() -> Unit) {
+        raw(0x34, name, ByteArray(0))
+        IppCollection().members()
+        raw(0x37, "", ByteArray(0))
+    }
+
+    inner class IppCollection {
+        private fun member(name: String) = raw(0x4a, "", name.toByteArray())
+
+        fun keyword(name: String, value: String) {
+            member(name)
+            raw(0x44, "", value.toByteArray())
+        }
+
+        fun integer(name: String, value: Int) {
+            member(name)
+            raw(0x21, "", byteArrayOf((value shr 24).toByte(), (value shr 16).toByte(), (value shr 8).toByte(), value.toByte()))
+        }
+
+        fun collection(name: String, members: IppCollection.() -> Unit) {
+            member(name)
+            raw(0x34, "", ByteArray(0))
+            members()
+            raw(0x37, "", ByteArray(0))
+        }
     }
 
     internal fun finish(): ByteArray {

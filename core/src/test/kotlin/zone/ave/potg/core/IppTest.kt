@@ -61,12 +61,12 @@ class IppTest {
 
     private val white = PageSource { _, _, _, _ -> Rows { _, row -> row.fill(-1) } }
 
-    private fun run(vararg replies: ByteArray, cancelled: () -> Boolean = { false }): String {
+    private fun run(vararg replies: ByteArray, options: PrintOptions = defaults, cancelled: () -> Boolean = { false }): String {
         val sent = ByteArrayOutputStream()
         val input = ByteArrayInputStream(replies.fold(ByteArray(0)) { a, b -> a + b })
         try {
             IppPrinter(IppClient(input, sent)).print(
-                white, listOf(0, 1), PrintOptions(duplex = Duplex.LONG_EDGE, paper = Paper.A6), cancelled, pollMillis = 1,
+                white, listOf(0, 1), options, cancelled, pollMillis = 1,
             )
         } finally {
             last = sent.toString("ISO-8859-1")
@@ -76,6 +76,21 @@ class IppTest {
     }
 
     private var last = ""
+
+    private val defaults = PrintOptions(duplex = Duplex.LONG_EDGE, paper = Paper.A6)
+
+    @Test
+    fun `asks for a tray and paper type`() {
+        val printer = Reply(0).text(0x49, "document-format-supported", "image/urf")
+            .text(0x44, "media-source-supported", "auto", "main", "manual").text(0x44, "media-type-supported", "stationery", "labels").bytes()
+        val options = defaults.copy(tray = Tray.TRAY1, mediaType = MediaType.LABELS)
+        val sent = run(http(printer), http(job(9)), http(job(9)), options = options)
+        assertTrue(sent.contains("media-source") && sent.contains("\u0004main") && sent.contains("\u0006labels"))
+        // 105 mm, as a member of the collection
+        assertTrue(sent.contains("x-dimension\u0021\u0000\u0000\u0000\u0004\u0000\u0000\u0029\u0004"))
+        val missing = assertThrows(IOException::class.java) { run(http(printer), options = options.copy(tray = Tray.TRAY3)) }
+        assertTrue(missing.message!!.contains("Tray 3"))
+    }
 
     @Test
     fun `prints and waits for the job`() {

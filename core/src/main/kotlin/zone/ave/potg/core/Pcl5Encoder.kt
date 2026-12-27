@@ -22,12 +22,26 @@ class Pcl5Encoder(private val options: PrintOptions) : PageEncoder {
             Duplex.LONG_EDGE -> 1
             Duplex.SHORT_EDGE -> 2
         }
+        val source = when (options.tray) {
+            Tray.AUTO -> 7
+            Tray.TRAY1 -> 1
+            Tray.TRAY2 -> 4
+            Tray.TRAY3 -> 5
+            Tray.MULTIPURPOSE -> 8
+            Tray.MANUAL -> 2
+        }
+        val type = when (options.mediaType) {
+            MediaType.PLAIN -> ""
+            MediaType.LABELS, MediaType.TRANSPARENCY, MediaType.BOND, MediaType.RECYCLED, MediaType.ENVELOPE ->
+                "$ESC&n${options.mediaType.label.length + 1}Wd${options.mediaType.label}"
+            else -> ""
+        }
         out.ascii(
             "$UEL@PJL\r\n@PJL JOB NAME=\"${pjlJobName(options.jobName)}\"\r\n" +
                 "@PJL SET RESOLUTION=${options.dpi}\r\n" +
                 "@PJL SET ECONOMODE=${if (options.tonerSave) "ON" else "OFF"}\r\n" +
                 "@PJL ENTER LANGUAGE=PCL\r\n" +
-                "${ESC}E$ESC&l${options.paper.pcl}A$ESC&l0O$ESC&l0E$ESC&l0L$ESC&l1X$ESC&l${sides}S" +
+                "${ESC}E$ESC&l${options.paper.pcl}A$ESC&l${source}H$type$ESC&l0O$ESC&l0E$ESC&l0L$ESC&l1X$ESC&l${sides}S" +
                 "$ESC&u${options.dpi}D$ESC*t${options.dpi}R",
         )
     }

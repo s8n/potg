@@ -38,8 +38,8 @@ class HbpEncoder(private val options: PrintOptions) : PageEncoder {
             "@PJL SET RAS1200MODE = FALSE\n" +
             "@PJL SET RESOLUTION = ${options.dpi}\n" +
             "@PJL SET ECONOMODE = ${if (options.tonerSave) "ON" else "OFF"}\n" +
-            "@PJL SET SOURCETRAY = AUTO\n" +
-            "@PJL SET MEDIATYPE = PLAIN\n" +
+            "@PJL SET SOURCETRAY = ${options.tray.pjl}\n" +
+            "@PJL SET MEDIATYPE = ${options.mediaType.pjl ?: "PLAIN"}\n" +
             "@PJL SET DENSITY=0\n" +
             "@PJL SET DEVBIASADJUST=0\n" +
             "@PJL SET PAPER = ${options.paper.pjl}\n" +

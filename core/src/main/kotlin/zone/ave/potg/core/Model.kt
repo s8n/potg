@@ -11,16 +11,18 @@ enum class Paper(
     val pjl: String,
     val pcl: Int,
     val pwg: String,
+    /** The name in Gutenprint and PostScript. */
+    val ps: String,
 ) {
-    A4("A4", 595.276, 841.890, "A4", 26, "iso_a4_210x297mm"),
-    A5("A5", 419.528, 595.276, "A5", 25, "iso_a5_148x210mm"),
-    A6("A6", 297.638, 419.528, "A6", 24, "iso_a6_105x148mm"),
-    B5("B5 (JIS)", 515.906, 728.504, "B5", 45, "jis_b5_182x257mm"),
-    LETTER("Letter", 612.0, 792.0, "LETTER", 2, "na_letter_8.5x11in"),
-    LEGAL("Legal", 612.0, 1008.0, "LEGAL", 3, "na_legal_8.5x14in"),
-    EXECUTIVE("Executive", 522.0, 756.0, "EXECUTIVE", 1, "na_executive_7.25x10.5in"),
-    DL("DL envelope", 311.811, 623.622, "DL", 90, "iso_dl_110x220mm"),
-    C5("C5 envelope", 459.213, 649.134, "C5", 91, "iso_c5_162x229mm");
+    A4("A4", 595.276, 841.890, "A4", 26, "iso_a4_210x297mm", "A4"),
+    A5("A5", 419.528, 595.276, "A5", 25, "iso_a5_148x210mm", "A5"),
+    A6("A6", 297.638, 419.528, "A6", 24, "iso_a6_105x148mm", "A6"),
+    B5("B5 (JIS)", 515.906, 728.504, "B5", 45, "jis_b5_182x257mm", "B5"),
+    LETTER("Letter", 612.0, 792.0, "LETTER", 2, "na_letter_8.5x11in", "Letter"),
+    LEGAL("Legal", 612.0, 1008.0, "LEGAL", 3, "na_legal_8.5x14in", "Legal"),
+    EXECUTIVE("Executive", 522.0, 756.0, "EXECUTIVE", 1, "na_executive_7.25x10.5in", "Executive"),
+    DL("DL envelope", 311.811, 623.622, "DL", 90, "iso_dl_110x220mm", "DL"),
+    C5("C5 envelope", 459.213, 649.134, "C5", 91, "iso_c5_162x229mm", "C5");
 
     fun widthPx(dpi: Int) = (widthPt * dpi / 72).roundToInt()
     fun heightPx(dpi: Int) = (heightPt * dpi / 72).roundToInt()
@@ -30,6 +32,40 @@ enum class Duplex(val ipp: String) {
     NONE("one-sided"),
     LONG_EDGE("two-sided-long-edge"),
     SHORT_EDGE("two-sided-short-edge"),
+}
+
+/**
+ * Where the paper comes from. Every printer language has its own idea of trays, so not every driver has all
+ * of these. [ipp] lists the names a printer may use for it, the most likely first.
+ */
+enum class Tray(val label: String, val pjl: String, val ipp: List<String>, val gutenprint: List<String>) {
+    AUTO("Automatic", "AUTO", listOf("auto"), listOf()),
+    TRAY1("Tray 1", "T1", listOf("tray-1", "main", "top"), listOf("Upper", "Cassette", "Standard")),
+    TRAY2("Tray 2", "T2", listOf("tray-2", "alternate", "middle", "bottom"), listOf("Lower")),
+    TRAY3("Tray 3", "T3", listOf("tray-3", "bottom"), listOf("LargeCapacity")),
+    MULTIPURPOSE("Multi-purpose tray", "MP", listOf("by-pass-tray", "multi-purpose-tray"), listOf("MultiPurpose", "Rear")),
+    MANUAL("Manual feed", "MANUAL", listOf("manual", "by-pass-tray"), listOf("Manual")),
+}
+
+/** What the paper is, which decides how hot a laser runs or how much ink an inkjet uses. */
+enum class MediaType(val label: String, val pjl: String?, val ipp: List<String>, val gutenprint: List<String>) {
+    PLAIN("Plain", "PLAIN", listOf("stationery"), listOf("Plain")),
+    THIN("Thin", "THIN", listOf("stationery-lightweight"), listOf()),
+    THICK("Thick", "THICK", listOf("stationery-heavyweight", "cardstock"), listOf()),
+    THICKER("Card", "THICKER", listOf("cardstock", "stationery-heavyweight"), listOf()),
+    BOND("Bond", "BOND", listOf("stationery-bond"), listOf()),
+    RECYCLED("Recycled", null, listOf("stationery-recycled"), listOf()),
+    ENVELOPE("Envelope", "ENV", listOf("envelope"), listOf("Envelope")),
+    THICK_ENVELOPE("Envelope, thick", "ENV-THICK", listOf("envelope-heavyweight"), listOf()),
+    THIN_ENVELOPE("Envelope, thin", "ENV-THIN", listOf("envelope-lightweight"), listOf()),
+    LABELS("Labels", null, listOf("labels"), listOf()),
+    TRANSPARENCY("Transparency", "TRANS", listOf("transparency"), listOf("Transparency")),
+    MATTE_PHOTO("Matte photo paper", null, listOf("photographic-matte"), listOf("Matte", "Inkjet")),
+    GLOSSY_PHOTO(
+        "Glossy photo paper", null,
+        listOf("photographic-glossy", "photographic-high-gloss", "photographic"),
+        listOf("GlossyPhoto", "GlossyPaper", "PhotopaperPlus", "Glossy", "Photo"),
+    ),
 }
 
 enum class Halftone { DIFFUSION, DOTS }
@@ -43,6 +79,8 @@ data class PrintOptions(
     val tonerSave: Boolean = false,
     val halftone: Halftone = Halftone.DIFFUSION,
     val jobName: String = "potg",
+    val tray: Tray = Tray.AUTO,
+    val mediaType: MediaType = MediaType.PLAIN,
 )
 
 /** The part of the page, in pixels from its top left corner, that an encoder wants pixels for. */
