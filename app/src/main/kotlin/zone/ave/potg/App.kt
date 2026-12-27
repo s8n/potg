@@ -24,7 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
-private enum class Place(val back: Place?) { PRINT(null), PRINTERS(PRINT), PRINTER(PRINTERS), MODEL(PRINTER) }
+private enum class Place(val back: Place?) { PRINT(null), PRINTERS(PRINT), PRINTER(PRINTERS), MODEL(PRINTER), SETTINGS(PRINT), LICENSES(SETTINGS), LICENSE(LICENSES) }
 
 @Composable
 fun App(model: MainViewModel) {
@@ -33,6 +33,8 @@ fun App(model: MainViewModel) {
     var place by rememberSaveable { mutableStateOf(Place.PRINT) }
     /** The printer that [Place.PRINTER] and [Place.MODEL] are about. */
     var about by rememberSaveable { mutableStateOf<String?>(null) }
+    /** The entry that [Place.LICENSE] shows. */
+    var license by rememberSaveable { mutableStateOf(0) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { model.open(it) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -71,9 +73,16 @@ fun App(model: MainViewModel) {
                         state, model,
                         onOpen = { picker.launch(arrayOf("application/pdf", "image/*")) },
                         onPrinters = { place = Place.PRINTERS },
+                        onSettings = { place = Place.SETTINGS },
                         onSetUp = ::setUp,
                         onPrint = { start(model::print) },
                     )
+                    place == Place.SETTINGS -> SettingsScreen(state, model, onBack = { place = Place.PRINT }) { place = Place.LICENSES }
+                    place == Place.LICENSES -> LicensesScreen(onBack = { place = Place.SETTINGS }) {
+                        license = it
+                        place = Place.LICENSE
+                    }
+                    place == Place.LICENSE -> LicenseScreen(license) { place = Place.LICENSES }
                     place == Place.MODEL && printer != null -> ModelScreen(state.models, onBack = { place = Place.PRINTER }) {
                         model.setDriver(printer, it)
                         place = Place.PRINTER

@@ -1,6 +1,6 @@
-# potg
+# PrintOnTheGo
 
-An Android app that prints PDFs and images to USB and network printers. Everything happens on the phone: potg turns pages into the printer's own language and sends them over the cable or your own network. It has no ads or tracking, and it never uses a server.
+PrintOnTheGo, or potg for short, is an Android app that prints PDFs and images to USB and network printers. Everything happens on the phone: potg turns pages into the printer's own language and sends them over the cable or your own network. It has no ads or tracking, and it never uses a server.
 
 You can open files in the app or share them to it. potg also appears in Android's own print dialog, so other apps can print through it.
 
@@ -93,5 +93,10 @@ GPL-3.0-or-later; see [LICENSE](LICENSE). It includes or builds on:
 - brlaser, copyright 2013 Peter De Wachter, GPL-2.0-or-later (the HBP encoder is a port of it)
 - Gutenprint, GPL-2.0-or-later; see [AUTHORS](app/src/main/cpp/gutenprint/AUTHORS)
 - foo2zjs by Rick Richardson, GPL-2.0-or-later
-- the typeface [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the SIL Open Font License 1.1; see [its license](app/src/main/assets/licenses/SchibstedGrotesk-OFL.txt)
+- the typeface [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the SIL Open Font License 1.1; see [its license](app/src/main/assets/licenses/OFL-1.1.txt)
 - JBIG-KIT by Markus Kuhn, GPL-2.0-or-later (part of foo2zjs)
+- Mini-XML by Michael Sweet, LGPL-2.0-or-later (part of Gutenprint)
+- a header from CUPS, copyright Easy Software Products, LGPL-2.0 (part of foo2zjs)
+- AndroidX, Jetpack Compose, Kotlin and other libraries, Apache-2.0
+
+The app shows these notices under Settings > Licenses. If you add something to the APK, add it to the list in `SettingsScreen.kt` too.

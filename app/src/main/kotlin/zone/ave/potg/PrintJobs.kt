@@ -185,7 +185,7 @@ object PrintJobs {
     }
 
     private fun driverOf(printer: Printer) = printer.driver
-        ?: throw IOException("potg does not know this printer's language. You can choose a driver by hand in the app.")
+        ?: throw IOException("PrintOnTheGo does not know this printer's language. You can choose a driver by hand in the app.")
 
     /** Opens a connection, looking for the printer's new address if the old one does not work. */
     private fun <T> connect(context: Context, printer: NetworkPrinter, open: (NetworkPrinter) -> T): T = try {

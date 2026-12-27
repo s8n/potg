@@ -270,7 +270,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         val s = state.value
         val printer = s.printers.firstOrNull { it.key == key }
         val options = s.options.copy(
-            jobName = "potg test page", copies = 1, duplex = Duplex.NONE, tray = Tray.AUTO, mediaType = MediaType.PLAIN,
+            jobName = "PrintOnTheGo test page", copies = 1, duplex = Duplex.NONE, tray = Tray.AUTO, mediaType = MediaType.PLAIN,
         )
         val lines = listOf(
             printer?.name ?: "File",

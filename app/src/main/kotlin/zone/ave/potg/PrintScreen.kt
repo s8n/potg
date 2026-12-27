@@ -73,6 +73,7 @@ fun PrintScreen(
     model: MainViewModel,
     onOpen: () -> Unit,
     onPrinters: () -> Unit,
+    onSettings: () -> Unit,
     onSetUp: (String) -> Unit,
     onPrint: () -> Unit,
 ) {
@@ -95,13 +96,13 @@ fun PrintScreen(
             Row {
                 document(Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                    PrinterCard(state, onPrinters)
+                    TopRow(state, onPrinters, onSettings)
                     controls(Modifier)
                 }
             }
         } else {
             Column {
-                PrinterCard(state, onPrinters)
+                TopRow(state, onPrinters, onSettings)
                 document(Modifier.weight(1f).fillMaxWidth())
                 if (hasDocument) {
                     Surface(
@@ -118,8 +119,16 @@ fun PrintScreen(
 }
 
 @Composable
-private fun PrinterCard(state: UiState, onClick: () -> Unit) = Surface(
-    onClick, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+private fun TopRow(state: UiState, onPrinters: () -> Unit, onSettings: () -> Unit) = Row(
+    Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    PrinterCard(state, Modifier.weight(1f), onPrinters)
+    IconButton(onSettings, Modifier.padding(start = 4.dp)) { Icon(Icons.Settings, "Settings") }
+}
+
+@Composable
+private fun PrinterCard(state: UiState, modifier: Modifier, onClick: () -> Unit) = Surface(
+    onClick, modifier,
     color = MaterialTheme.colorScheme.surface, shape = RoundedCornerShape(18.dp),
 ) {
     val printer = state.printer
@@ -131,7 +140,7 @@ private fun PrinterCard(state: UiState, onClick: () -> Unit) = Surface(
                 printer?.name ?: if (file) "File (debug)" else "No printer",
                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            if (!file) Muted(printer?.where ?: "Plug one in or add it from your network")
+            if (!file) Muted(printer?.where ?: "Connect by USB or network")
         }
         Icon(Icons.Next, null, Modifier.size(20.dp))
     }
@@ -177,7 +186,7 @@ private fun NoDocument(onOpen: () -> Unit, modifier: Modifier) = Column(
             style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center,
         )
         Text(
-            "Open a PDF or pictures here, or share them to potg from another app.",
+            "Open a PDF or pictures here, or share them to PrintOnTheGo from another app.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
     }

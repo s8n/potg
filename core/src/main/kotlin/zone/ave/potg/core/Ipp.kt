@@ -177,7 +177,7 @@ class IppWriter internal constructor(operation: Int, requestId: Int, printerUri:
         value(0x47, "attributes-charset", "utf-8")
         value(0x48, "attributes-natural-language", "en")
         value(0x45, "printer-uri", printerUri)
-        value(0x42, "requesting-user-name", "potg")
+        value(0x42, "requesting-user-name", "PrintOnTheGo")
     }
 
     private fun short(v: Int) {

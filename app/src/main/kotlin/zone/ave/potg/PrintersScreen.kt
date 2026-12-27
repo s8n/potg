@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package zone.ave.potg
 
-import android.os.Build
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -99,11 +98,6 @@ fun PrintersScreen(
             "USB printers appear here when you plug them in. Phones usually need a USB-C to USB-A adapter.",
             Modifier.padding(horizontal = 16.dp),
         )
-        if (Build.VERSION.SDK_INT >= 31) {
-            Group("Appearance") {
-                Toggle("Colors from your wallpaper", state.wallpaperColors, Modifier.padding(horizontal = 16.dp), model::setWallpaperColors)
-            }
-        }
     }
 }
 
@@ -154,8 +148,8 @@ fun PrinterScreen(printer: Printer, model: MainViewModel, onBack: () -> Unit, on
     ) {
         val unknown = printer.permitted && printer.driver == null
         when {
-            !printer.permitted -> Question("May potg use this printer?", "Android asks before an app may use a USB device. potg then asks the printer what it is.")
-            unknown -> Question("Which printer is this?", "It did not say which printer languages it understands. Choose its model and potg will use the right driver.")
+            !printer.permitted -> Question("May PrintOnTheGo use this printer?", "Android asks before an app may use a USB device. PrintOnTheGo then asks the printer what it is.")
+            unknown -> Question("Which printer is this?", "It did not say which printer languages it understands. Choose its model and PrintOnTheGo will use the right driver.")
             else -> Muted(printer.where)
         }
         if (!printer.permitted) {
@@ -191,7 +185,7 @@ fun PrinterScreen(printer: Printer, model: MainViewModel, onBack: () -> Unit, on
         }
         if (printer.driver?.model?.needsFirmware == true) {
             Text(
-                "This printer loses its firmware when it is switched off, and potg cannot send it. " +
+                "This printer loses its firmware when it is switched off, and PrintOnTheGo cannot send it. " +
                     "It only prints after a computer with HP's driver has set it up.",
                 color = MaterialTheme.colorScheme.error,
             )

@@ -21,6 +21,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
+/** Whether Android can take colors from the wallpaper. */
+val WALLPAPER_COLORS = Build.VERSION.SDK_INT >= 31
+
 private val Teal = Color(0xFF1F5F5B)
 
 /** For the job screen while the printer is stuck, and after a job has failed. */

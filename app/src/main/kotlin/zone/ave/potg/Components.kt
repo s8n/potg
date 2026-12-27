@@ -55,6 +55,8 @@ object Icons {
     val Minus = icon("M5 12h14")
     val Adjust = icon("M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5")
 
+    val Settings = icon("M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM10.3 3h3.4l.5 2.6l1.9 1.1l2.5-.9l1.7 3l-2 1.7v2.2l2 1.7l-1.7 3l-2.5-.9l-1.9 1.1l-.5 2.6h-3.4l-.5-2.6l-1.9-1.1l-2.5.9l-1.7-3l2-1.7v-2.2l-2-1.7l1.7-3l2.5.9l1.9-1.1z")
+
     private fun icon(path: String) = ImageVector.Builder(
         defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f,
     ).addPath(

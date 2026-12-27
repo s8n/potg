@@ -126,7 +126,7 @@ object NetworkPrinters {
                 9100 -> asked.copy(raw = Endpoint(host, port))
                 else -> asked.copy(ipp = Endpoint(host, port, ippPath))
             }
-            else -> throw IOException("potg does not know $scheme://")
+            else -> throw IOException("PrintOnTheGo does not know $scheme://")
         }
 
         var result = wanted
@@ -218,7 +218,7 @@ object NetworkPrinters {
 
     private fun open(endpoint: Endpoint): Socket {
         val address = InetAddress.getAllByName(endpoint.host).firstOrNull(::isLocal)
-            ?: throw IOException("potg only prints to printers on your own network")
+            ?: throw IOException("PrintOnTheGo only prints to printers on your own network")
         return Socket().apply {
             try {
                 connect(InetSocketAddress(address, endpoint.port), 8000)

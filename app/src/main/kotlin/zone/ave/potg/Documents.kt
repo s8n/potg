@@ -117,7 +117,7 @@ class TestPage(private val paper: Paper, private val lines: List<String>) : Docu
         val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f; typeface = Typeface.SANS_SERIF }
         // Nested frames at 12, 18 and 24 points show how close to the edge the printer gets.
         for (inset in listOf(12f, 18f, 24f)) canvas.drawRect(inset, inset, w - inset, h - inset, stroke)
-        canvas.drawText("potg test page", 40f, 64f, Paint(text).apply { textSize = 22f; isFakeBoldText = true })
+        canvas.drawText("PrintOnTheGo test page", 40f, 64f, Paint(text).apply { textSize = 22f; isFakeBoldText = true })
         lines.forEachIndexed { i, line -> canvas.drawText(line, 40f, 84f + i * 14, text) }
 
         var y = 100f + lines.size * 14
