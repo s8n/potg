@@ -11,6 +11,8 @@ import android.hardware.usb.UsbManager
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -265,23 +267,38 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         submit(s.selected ?: return, s.options.copy(jobName = files.name), s.pages, s.preview) { files.open() }
     }
 
-    /** Uses the last options, but a what was chosen for one printer may not exist in another. */
+    /** Uses the last options, but what was chosen for one printer may not exist in another. */
     fun printTestPage(key: String) {
         val s = state.value
         val printer = s.printers.firstOrNull { it.key == key }
         val options = s.options.copy(
             jobName = "PrintOnTheGo test page", copies = 1, duplex = Duplex.NONE, tray = Tray.AUTO, mediaType = MediaType.PLAIN,
+            color = true, tonerSave = false,
         )
-        val lines = listOf(
-            printer?.name ?: "File",
-            "Driver: ${printer?.driver?.label ?: Driver.HBP.label}",
-            "Paper: ${options.paper.label}, ${options.dpi} dpi, ${options.halftone.name.lowercase()} halftone",
+        val paper = options.paper
+        val page = listOf(
+            "Paper" to paper.label,
+            "Size" to "%.0f × %.0f mm".format(paper.widthPt / 72 * 25.4, paper.heightPt / 72 * 25.4),
+            "" to "%.2f × %.2f in".format(paper.widthPt / 72, paper.heightPt / 72),
+            "Resolution" to "${options.dpi} dpi, if supported",
+            "Grays" to options.halftone.label,
         )
+        val about = listOf(
+            "Name" to (printer?.name ?: "File"),
+            "Connection" to when (printer?.link) {
+                is Link.Usb -> "USB"
+                is Link.Network -> "Network"
+                null -> "None"
+            },
+            "Driver" to (printer?.driver?.label ?: Driver.HBP.label),
+            "Printed" to DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date()),
+        )
+        fun document() = TestPage(paper, page, about)
         viewModelScope.launch {
             val preview = withContext(Dispatchers.IO) {
-                TestPage(options.paper, lines).use { page -> runCatching { Layout.preview(page, 0, options.paper, s.fit, 720) }.getOrNull() }
+                document().use { page -> runCatching { Layout.preview(page, 0, paper, s.fit, 720) }.getOrNull() }
             }
-            submit(key, options, null, preview) { TestPage(options.paper, lines) }
+            submit(key, options, null, preview, ::document)
         }
     }
 

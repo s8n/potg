@@ -349,7 +349,7 @@ private val Duplex.label
         Duplex.SHORT_EDGE -> "Flip on short edge"
     }
 
-private val Halftone.label
+val Halftone.label
     get() = when (this) {
         Halftone.DIFFUSION -> "Fine detail"
         Halftone.DOTS -> "Smooth dots"

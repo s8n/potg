@@ -9,7 +9,6 @@ import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.RectF
-import android.graphics.Typeface
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -102,50 +101,6 @@ class Documents(private val parts: List<Document>) : Document {
     override fun needsMargin(page: Int) = pages[page].let { (part, p) -> part.needsMargin(p) }
     override fun draw(page: Int, bitmap: Bitmap, matrix: Matrix) = pages[page].let { (part, p) -> part.draw(p, bitmap, matrix) }
     override fun close() = parts.forEach { it.close() }
-}
-
-class TestPage(private val paper: Paper, private val lines: List<String>) : Document {
-    override val pageCount = 1
-    override fun size(page: Int) = paper.widthPt.toFloat() to paper.heightPt.toFloat()
-    override fun needsMargin(page: Int) = false
-
-    override fun draw(page: Int, bitmap: Bitmap, matrix: Matrix) {
-        val canvas = Canvas(bitmap)
-        canvas.concat(matrix)
-        val (w, h) = size(0)
-        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 0.5f }
-        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = 10f; typeface = Typeface.SANS_SERIF }
-        // Nested frames at 12, 18 and 24 points show how close to the edge the printer gets.
-        for (inset in listOf(12f, 18f, 24f)) canvas.drawRect(inset, inset, w - inset, h - inset, stroke)
-        canvas.drawText("PrintOnTheGo test page", 40f, 64f, Paint(text).apply { textSize = 22f; isFakeBoldText = true })
-        lines.forEachIndexed { i, line -> canvas.drawText(line, 40f, 84f + i * 14, text) }
-
-        var y = 100f + lines.size * 14
-        val fill = Paint()
-        val step = (w - 80) / 11
-        for (i in 0..10) {
-            val gray = 255 - i * 255 / 10
-            fill.color = Color.rgb(gray, gray, gray)
-            canvas.drawRect(40 + i * step, y, 40 + (i + 1) * step, y + 30, fill)
-            canvas.drawText("${i * 10}%", 42 + i * step, y + 42, Paint(text).apply { textSize = 7f })
-        }
-        y += 60
-        for (i in 0 until 40) {
-            stroke.strokeWidth = 0.12f * (1 + i / 10)
-            canvas.drawLine(40f + i * 4, y, 40f + i * 4, y + 40, stroke)
-        }
-        var x = 220f
-        for (size in listOf(4f, 6f, 8f, 12f)) {
-            canvas.drawText("Hamburg äöüß", x, y + 20, Paint(text).apply { textSize = size })
-            x += size * 7.5f
-        }
-        y += 60
-        stroke.strokeWidth = 0.5f
-        canvas.drawRect(40f, y, 40f + 283.465f, y + 20, stroke)
-        canvas.drawText("This box is 100 mm wide.", 46f, y + 14, text)
-    }
-
-    override fun close() = Unit
 }
 
 object Layout {
