@@ -44,6 +44,8 @@ data class UiState(
     val options: PrintOptions = PrintOptions(),
     val fit: Boolean = true,
     val range: String = "",
+    /** Set when files are opened, until the app has gone to the print screen. */
+    val opening: Boolean = false,
     val documentName: String? = null,
     val pageCount: Int = 0,
     val previewPage: Int = 0,
@@ -218,8 +220,11 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         drawPreview()
     }
 
+    fun clearOpening() = state.update { it.copy(opening = false) }
+
     fun open(uris: List<Uri>) {
         if (uris.isEmpty()) return
+        state.update { it.copy(opening = true) }
         viewModelScope.launch {
             val error = withContext(Dispatchers.IO) {
                 try {

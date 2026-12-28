@@ -55,6 +55,14 @@ fun App(model: MainViewModel) {
         model.clearAdded()
     }
 
+    // Files can also come from other apps, whatever screen this one was left on.
+    LaunchedEffect(state.opening) {
+        if (!state.opening) return@LaunchedEffect
+        place = Place.PRINT
+        if (job?.result != null) PrintJobs.dismiss()
+        model.clearOpening()
+    }
+
     PotgTheme(state.wallpaperColors) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // Jobs from Android's print dialog are shown while they run, but their results belong in that dialog.
