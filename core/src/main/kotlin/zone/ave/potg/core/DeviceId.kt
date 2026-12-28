@@ -8,6 +8,8 @@ package zone.ave.potg.core
 class DeviceId(private val fields: Map<String, String>) {
     val make get() = first("MFG", "MFR", "MANUFACTURER")
     val model get() = first("MDL", "MODEL")
+    val makeAndModel
+        get() = model?.let { model -> make?.takeIf { !model.startsWith(it, ignoreCase = true) }?.let { "$it $model" } ?: model }
     val serial get() = first("SN", "SERN", "SERIALNUMBER")
     val urf get() = first("URF")
     val commands: List<String>

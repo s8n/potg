@@ -10,15 +10,17 @@ import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
+import androidx.core.graphics.withRotation
 import java.text.DecimalFormat
 import kotlin.math.cos
 import kotlin.math.sin
 import zone.ave.potg.core.Paper
 
-/** A page in the style of the classic CUPS test page. [page] and [printer] are the lines of the two boxes. */
+/** A page in the style of the classic CUPS test page. [page] and [printer] are the two halves of the table. */
 class TestPage(
     private val paper: Paper,
     private val page: List<Pair<String, String>>,
@@ -61,6 +63,11 @@ class TestPage(
             canvas.drawLine(RULER, at, RULER + length, at, line(0.4f))
             if (number != null) canvas.drawText(number, RULER + 13, at + 8, text(7f, Paint.Align.CENTER))
         }
+        val check = text(6f, Paint.Align.CENTER)
+        canvas.drawText("Centimeters. Confirm with a ruler", w / 2, RULER + 25, check)
+        canvas.drawText("Inches. Confirm with a ruler", w / 2, h - RULER - 21, check)
+        canvas.withRotation(90f, w - RULER - 25, h / 2) { drawText("Centimeters. Confirm with a ruler", w - RULER - 25, h / 2, check) }
+        canvas.withRotation(-90f, RULER + 25, h / 2) { drawText("Inches. Confirm with a ruler", RULER + 25, h / 2, check) }
     }
 
     private fun ruler(side: Float, step: Float, perUnit: Int, mark: (at: Float, length: Float, number: String?) -> Unit) {
@@ -105,59 +112,62 @@ class TestPage(
             canvas.drawText("${i * 10}%", x + step / 2, 378f, text(7f, Paint.Align.CENTER))
         }
         canvas.drawRect(LEFT, 342f, RIGHT, 368f, line(0.5f))
+        canvas.drawText(
+            "The gray steps should all look different, and the solid black should have no stripes or gaps.",
+            WIDTH / 2, 394f, text(8.5f, Paint.Align.CENTER),
+        )
 
         listOf(0.12f, 0.25f, 0.5f, 1f, 2f).forEachIndexed { i, width ->
-            val y = 402f + i * 13
+            val y = 422f + i * 13
             canvas.drawLine(LEFT, y, 240f, y, line(width))
             canvas.drawText(points(width), 248f, y + 2.5f, text(7f))
         }
-        var y = 402f
+        var y = 422f
         for (size in listOf(4f, 5f, 6f, 8f, 10f, 12f)) {
             canvas.drawText("The quick brown fox, ${points(size)}", 310f, y, text(size))
             y += size * 0.6f + 7
         }
 
-        box(canvas, LEFT, "Page", page)
-        box(canvas, WIDTH / 2 + 10, "Printer", printer)
-
-        canvas.drawText("Printed with PrintOnTheGo ${BuildConfig.VERSION_NAME}", LEFT, 678f, text(18f, bold = true))
-        listOf(
-            "The rulers count from the edge of the paper: centimeters at the top and right, inches at the bottom and left.",
-            "From 5 to 10 on the centimeter ruler should measure 5 cm. If it does not, the printer changes the size of pages.",
-            "The three frames are 12, 18 and 24 points from the edge. Most printers cannot print all of them.",
-            "The gray steps should all look different, and the solid black should have no stripes or gaps.",
-        ).forEachIndexed { i, line -> canvas.drawText(line, LEFT, 698f + i * 13, text(8.5f)) }
+        table(canvas)
+        canvas.drawText("Printed with PrintOnTheGo ${BuildConfig.VERSION_NAME}", LEFT, BOTTOM - 4, text(9f))
     }
 
-    /** Six sectors that go from black in the middle through the pure color to white. */
+    /** Every hue around the edge, fading to white in the middle. */
     private fun colorWheel(canvas: Canvas, x: Float, y: Float) {
-        val circle = RectF(x - RADIUS, y - RADIUS, x + RADIUS, y + RADIUS)
-        val sectors = listOf(
-            "B" to Color.BLUE, "G" to Color.GREEN, "R" to Color.RED, "Y" to Color.YELLOW, "M" to Color.MAGENTA, "C" to Color.CYAN,
+        val hues = listOf(
+            "R" to Color.RED, "Y" to Color.YELLOW, "G" to Color.GREEN, "C" to Color.CYAN, "B" to Color.BLUE, "M" to Color.MAGENTA,
         )
-        sectors.forEachIndexed { i, (name, color) ->
-            val start = i * 60f
-            canvas.drawArc(circle, start, 60f, true, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = RadialGradient(x, y, RADIUS, intArrayOf(Color.BLACK, color, Color.WHITE), null, Shader.TileMode.CLAMP)
-            })
-            canvas.drawArc(circle, start, 60f, true, line(1f))
-            val (lx, ly) = around(x, y, RADIUS + 11, start + 30)
+        canvas.drawCircle(x, y, RADIUS, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = SweepGradient(x, y, (hues + hues.first()).map { it.second }.toIntArray(), null).apply {
+                setLocalMatrix(Matrix().apply { setRotate(-90f, x, y) })
+            }
+        })
+        canvas.drawCircle(x, y, RADIUS, Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = RadialGradient(x, y, RADIUS, Color.WHITE, Color.argb(0, 255, 255, 255), Shader.TileMode.CLAMP)
+        })
+        canvas.drawCircle(x, y, RADIUS, line(0.5f))
+        hues.forEachIndexed { i, (name, _) ->
+            val (lx, ly) = around(x, y, RADIUS + 11, i * 60f - 90)
             canvas.drawText(name, lx, ly + 4, text(12f, Paint.Align.CENTER))
         }
     }
 
-    private fun box(canvas: Canvas, x: Float, title: String, lines: List<Pair<String, String>>) {
-        val box = RectF(x, 502f, x + BOX, 642f)
-        canvas.drawText(title, x, 494f, text(14f))
-        canvas.drawRect(box.left + 4, box.top + 4, box.right + 4, box.bottom + 4, Paint().apply { color = Color.GRAY })
-        canvas.drawRect(box, Paint().apply { color = Color.WHITE })
-        canvas.drawRect(box, line(1f))
-        lines.forEachIndexed { i, (name, value) ->
-            val y = box.top + 22 + i * 20
-            if (name.isNotEmpty()) canvas.drawText("$name:", x + 68, y, text(9f, Paint.Align.RIGHT))
-            val paint = text(9f)
-            canvas.drawText(TextUtils.ellipsize(value, paint, BOX - 82, TextUtils.TruncateAt.END).toString(), x + 74, y, paint)
+    /** What is known about the page on the left, and about the printer on the right. */
+    private fun table(canvas: Canvas) {
+        val middle = WIDTH / 2
+        val bottom = TABLE + ROW * maxOf(page.size, printer.size)
+        for ((x, title, lines) in listOf(Triple(LEFT, "Page", page), Triple(middle, "Printer", printer))) {
+            canvas.drawText(title, x + 6, TABLE - 7, text(11f, bold = true))
+            lines.forEachIndexed { i, (name, value) ->
+                val y = TABLE + ROW * i + 14
+                canvas.drawText(name, x + 6, y, text(8.5f, bold = true))
+                val paint = text(8.5f)
+                val room = middle - LEFT - VALUE - 4
+                canvas.drawText(TextUtils.ellipsize(value, paint, room, TextUtils.TruncateAt.END).toString(), x + VALUE, y, paint)
+            }
         }
+        for (i in 0..maxOf(page.size, printer.size)) canvas.drawLine(LEFT, TABLE + ROW * i, RIGHT, TABLE + ROW * i, line(0.5f))
+        for (x in listOf(LEFT, middle, RIGHT)) canvas.drawLine(x, TABLE, x, bottom, line(0.5f))
     }
 
     private fun around(x: Float, y: Float, radius: Float, degrees: Float): Pair<Float, Float> {
@@ -184,16 +194,20 @@ class TestPage(
         const val RULER = 24f
         const val CORNER = 16f
 
-        /** Where the rulers and their numbers end. */
-        const val INSIDE = 46f
+        /** Where the rulers and what is written next to them end. */
+        const val INSIDE = 54f
 
         /** The content, laid out for A4. */
         const val WIDTH = 595f
         const val TOP = 66f
-        const val BOTTOM = 742f
+        const val BOTTOM = 672f
         const val LEFT = 60f
         const val RIGHT = WIDTH - LEFT
-        const val BOX = 224f
+        const val TABLE = 534f
+        const val ROW = 21f
+
+        /** Where values start in each half of the table. */
+        const val VALUE = 80f
         const val RADIUS = 72f
     }
 }

@@ -4,6 +4,7 @@ package zone.ave.potg
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Log
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
@@ -29,6 +30,7 @@ import zone.ave.potg.core.PageError
 import zone.ave.potg.core.PrintCancelled
 import zone.ave.potg.core.PrintOptions
 import zone.ave.potg.core.RasterJob
+import zone.ave.potg.core.RasterWindow
 import zone.ave.potg.core.UrfCapabilities
 import zone.ave.potg.core.UrfEncoder
 import zone.ave.potg.core.pickResolution
@@ -232,6 +234,19 @@ object PrintJobs {
         val moved = NetworkPrinters.refresh(context, printer)
         if (moved.endpoints == printer.endpoints) throw IOException("Cannot reach the printer: ${e.message}", e)
         open(moved)
+    }
+
+    /** The part of the paper that the printer's driver can print on, or null if it leaves that to the printer. */
+    fun printableArea(context: Context, printer: Printer?, options: PrintOptions): RasterWindow? {
+        val driver = if (printer == null) DriverChoice(Driver.HBP) else driverOf(printer)
+        val window = when (driver.driver) {
+            Driver.IPP -> return null
+            Driver.HBP -> HbpEncoder(options).window
+            Driver.CAPT -> CaptEncoder(options, CaptModel.of(driver.model!!), ByteArrayInputStream(ByteArray(0))).window
+            else -> rawEncoder(context, driver, options, printer!!).window
+        }
+        val whole = window.x == 0 && window.y == 0 && window.height >= options.paper.heightPx(window.dpi) - 1
+        return window.takeIf { !whole }
     }
 
     private fun rawEncoder(context: Context, choice: DriverChoice, options: PrintOptions, printer: Printer): PageEncoder =

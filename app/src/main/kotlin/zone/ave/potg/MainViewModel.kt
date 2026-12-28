@@ -332,32 +332,43 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             color = true, tonerSave = false,
         )
         val paper = options.paper
-        val page = listOf(
-            "Paper" to paper.label,
-            "Size" to "%.0f × %.0f mm".format(paper.widthPt / 72 * 25.4, paper.heightPt / 72 * 25.4),
-            "" to "%.2f × %.2f in".format(paper.widthPt / 72, paper.heightPt / 72),
-            "Resolution" to "${options.dpi} dpi, if supported",
-            "Grays" to options.halftone.label + when {
-                printer?.makesDots != true || printer.lightness == 0 -> ""
-                else -> ", " + lightnessLabel(printer.lightness).lowercase()
-            },
-        )
-        val about = listOf(
-            "Name" to (printer?.name ?: "File"),
-            "Connection" to when (printer?.link) {
-                is Link.Usb -> "USB"
-                is Link.Network -> "Network"
-                null -> "None"
-            },
-            "Driver" to (printer?.driver?.label ?: Driver.HBP.label),
-            "Printed" to DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date()),
-        )
-        fun document() = TestPage(paper, page, about)
         viewModelScope.launch {
-            val preview = withContext(Dispatchers.IO) {
-                document().use { page -> runCatching { Layout.preview(page, 0, paper, s.fit, 720) }.getOrNull() }
+            val (document, preview) = withContext(Dispatchers.IO) {
+                // Asking a driver may start a program.
+                val limits = runCatching { PrintJobs.printableArea(app, printer, options) }.fold({ area ->
+                    // The driver sends whole pages, and the printer leaves out what it cannot reach.
+                    if (area == null) "Decided by the printer" else {
+                        fun mm(pixels: Int) = "%.1f".format(pixels * 25.4 / area.dpi)
+                        "${mm(area.x)} × ${mm(area.y)} to ${mm(area.x + area.width)} × ${mm(area.y + area.height)} mm"
+                    }
+                }, { "Unknown" })
+                val page = listOf(
+                    "Paper" to paper.label,
+                    "Size" to "%.0f × %.0f mm (%.2f × %.2f in)".format(
+                        paper.widthPt / 72 * 25.4, paper.heightPt / 72 * 25.4, paper.widthPt / 72, paper.heightPt / 72,
+                    ),
+                    "Media limits" to limits,
+                    "Resolution" to "${options.dpi} dpi, if supported",
+                    "Grays" to options.halftone.label + when {
+                        printer?.makesDots != true || printer.lightness == 0 -> ""
+                        else -> ", " + lightnessLabel(printer.lightness).lowercase()
+                    },
+                )
+                val about = listOf(
+                    "Name" to (printer?.name ?: "File"),
+                    "Make and model" to (printer?.deviceId?.makeAndModel ?: "Not reported"),
+                    "Connection" to when (printer?.link) {
+                        is Link.Usb -> "USB"
+                        is Link.Network -> "Network"
+                        null -> "None"
+                    },
+                    "Driver" to (printer?.driver?.label ?: Driver.HBP.label),
+                    "Printed" to DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date()),
+                )
+                val document = { TestPage(paper, page, about) }
+                document to document().use { page -> runCatching { Layout.preview(page, 0, paper, s.fit, 720) }.getOrNull() }
             }
-            submit(key, options, null, preview, ::document)
+            submit(key, options, null, preview, document)
         }
     }
 
