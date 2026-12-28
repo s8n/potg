@@ -117,6 +117,8 @@ abstract class ProcessEncoder(private val program: Program) : PageEncoder {
             action()
         } catch (e: PrintCancelled) {
             throw e
+        } catch (e: PageError) {
+            throw e
         } catch (e: IOException) {
             pump?.join(2000)
             pumpError?.let { throw it }

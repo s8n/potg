@@ -52,15 +52,6 @@ data class Printer(
         }.map { DriverChoice(it) }
 }
 
-/** An open connection to a printer, for use by one thread at a time. */
-interface PrinterConnection : AutoCloseable {
-    val output: OutputStream
-    val input: InputStream
-
-    /** The printer's own idea of what is wrong, or null. Not every printer reports this. */
-    fun problem(): String?
-}
-
 /** The drivers in this app and what they need to run. Loading takes a moment, so not for the main thread. */
 object Catalog {
     @Volatile private var loaded: Drivers? = null

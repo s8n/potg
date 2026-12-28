@@ -14,6 +14,7 @@ import androidx.lifecycle.viewModelScope
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -96,15 +97,24 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         stopDiscovery()
         app.unregisterReceiver(usbReceiver)
-        document?.close()
-        if (PrintJobs.isIdle()) files?.delete()
+        // A preview may still be drawing, and viewModelScope is gone by now.
+        CoroutineScope(Dispatchers.IO).launch {
+            documentLock.withLock {
+                runCatching { document?.close() }
+                document = null
+                if (PrintJobs.isIdle()) files?.delete()
+            }
+        }
     }
 
     fun startDiscovery() {
         if (discovery != null) return
         // The phone may be on another network than last time.
         state.update { it.copy(found = emptyList()) }
-        discovery = NetworkDiscovery(app) { found -> state.update { it.copy(found = found) } }.also { it.start() }
+        discovery = NetworkDiscovery(app) { found ->
+            state.update { it.copy(found = found) }
+            viewModelScope.launch(Dispatchers.IO) { if (NetworkPrinters.complete(app, found)) loadPrinters() }
+        }.also { it.start() }
     }
 
     fun stopDiscovery() {
@@ -181,7 +191,8 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun addNearby(printer: NetworkPrinter) {
         viewModelScope.launch(Dispatchers.IO) {
-            NetworkPrinters.save(app, printer)
+            // More may be known about it than when the button was drawn.
+            NetworkPrinters.save(app, state.value.found.firstOrNull { it.key == printer.key } ?: printer)
             loadPrinters(select = printer.key)
             state.update { it.copy(added = printer.key) }
         }
@@ -256,11 +267,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     try {
                         documentLock.withLock {
                             ensureActive()
-                            document?.close()
+                            val old = document
+                            document = opened
+                            runCatching { old?.close() }
                             // A job may still be reading the old files; those are cleared on the next start.
                             if (PrintJobs.isIdle()) files?.delete()
                             files = imported
-                            document = opened
                         }
                     } catch (e: CancellationException) {
                         opened.close()

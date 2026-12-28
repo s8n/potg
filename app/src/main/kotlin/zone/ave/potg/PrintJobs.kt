@@ -21,6 +21,7 @@ import zone.ave.potg.core.IppPrinter
 import zone.ave.potg.core.PageEncoder
 import zone.ave.potg.core.Pcl5Encoder
 import zone.ave.potg.core.PostScriptEncoder
+import zone.ave.potg.core.PageError
 import zone.ave.potg.core.PrintCancelled
 import zone.ave.potg.core.PrintOptions
 import zone.ave.potg.core.RasterJob
@@ -124,15 +125,19 @@ object PrintJobs {
         job.onFinished(finished)
     }
 
+    /** Changes the state of [job], unless it is over. A connection may notice something just too late. */
+    private fun update(job: Job, change: (JobState) -> JobState) =
+        mutableState.update { if (it?.id == job.id && it.result == null) change(it) else it }
+
     private fun print(context: Context, job: Job) {
         val stopped = { job.stop.get() }
         val onPage = { done: Int, total: Int ->
-            mutableState.update {
-                it!!.copy(page = minOf(done + 1, total), pages = total, sent = done, status = if (done == total) "Waiting for the printer" else null)
+            update(job) {
+                it.copy(page = minOf(done + 1, total), pages = total, sent = done, status = if (done == total) "Waiting for the printer" else null)
             }
         }
-        val onStatus = { text: String? -> mutableState.update { it!!.copy(status = text?.ifEmpty { null }) } }
-        val onStall = { text: String? -> mutableState.update { it!!.copy(status = text, stalled = text != null) } }
+        val onStatus = { text: String? -> update(job) { it.copy(status = text?.ifEmpty { null }) } }
+        val onStall = { text: String? -> update(job) { it.copy(status = text, stalled = text != null) } }
 
         BitmapSource(job.document(), job.options.paper, job.fit).use { source ->
             val pages = job.pages ?: List(source.pageCount) { it }
@@ -169,14 +174,20 @@ object PrintJobs {
                     val driver = driverOf(printer)
                     onStatus("Connecting")
                     if (driver.driver == Driver.IPP) {
-                        connect(context, link.printer) { NetworkPrinters.openIpp(context, it, stopped, onStall) }.use { (_, client) ->
-                            IppPrinter(client).print(source, pages, job.options, stopped, onPage, onStatus)
+                        connect(context, link.printer) { NetworkPrinters.openIpp(context, it, stopped, onStall) }.use { session ->
+                            IppPrinter(session.client).print(source, pages, job.options, stopped, onPage, onStatus)
                         }
                     } else {
                         // Before connecting, as this may find that the options do not suit the printer.
                         val encoder = rawEncoder(context, driver, job.options, printer)
                         connect(context, link.printer) { NetworkPrinters.openRaw(it, stopped, onStall) }.use { connection ->
-                            RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
+                            try {
+                                RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
+                            } catch (e: PageError) {
+                                connection.finish(3000)
+                                throw e
+                            }
+                            connection.finish()
                         }
                     }
                 }

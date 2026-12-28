@@ -51,4 +51,32 @@ class HbpEncoderTest {
         val text = out.toString("ISO-8859-1")
         assertTrue(text.endsWith("1030M\u000c$UEL@PJL\n@PJL EOJ NAME=\"potg\"\n$UEL\n"))
     }
+
+    @Test
+    fun `every language closes the job when a page cannot be read`() {
+        val options = PrintOptions(paper = Paper.A6, dpi = 300)
+        val encoders = listOf<() -> PageEncoder>(
+            { HbpEncoder(options) }, { Pcl5Encoder(options) }, { PostScriptEncoder(options, false) },
+        )
+        for (encoder in encoders) {
+            fun write(failAt: Int?): String {
+                val out = java.io.ByteArrayOutputStream()
+                val source = PageSource { page, _, _, _ ->
+                    if (page == 1 && failAt == -1) throw java.io.IOException("damaged")
+                    Rows { y, row ->
+                        if (page == 1 && y == failAt) throw IllegalStateException("damaged")
+                        row.fill(-1)
+                    }
+                }
+                val job = { RasterJob.write(java.io.BufferedOutputStream(out, 16384), encoder(), source, listOf(0, 1, 2), options) }
+                if (failAt == null) job() else {
+                    val error = org.junit.Assert.assertThrows(PageError::class.java) { job() }
+                    org.junit.Assert.assertEquals("Page 2 cannot be read: damaged", error.message)
+                }
+                return out.toString("ISO-8859-1")
+            }
+            val end = write(null).takeLast(9)
+            for (failAt in listOf(-1, 0, 700)) org.junit.Assert.assertEquals(end, write(failAt).takeLast(9))
+        }
+    }
 }

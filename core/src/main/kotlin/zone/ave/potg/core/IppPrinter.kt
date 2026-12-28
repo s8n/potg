@@ -29,45 +29,55 @@ class IppPrinter(private val client: IppClient) {
             choose("paper type \"${it.label}\"", it.ipp, printer.strings("media-type-supported"))
         }
 
-        var stopped = false
-        val job = client.request(
-            IppClient.PRINT_JOB,
-            operationAttributes = {
-                name("job-name", options.jobName.take(80))
-                mimeType("document-format", format)
-            },
-            jobAttributes = {
-                if (mediaSource == null && mediaType == null) {
-                    keywords("media", options.paper.pwg)
-                } else {
-                    collection("media-col") {
-                        collection("media-size") {
-                            // In hundredths of a millimeter
-                            integer("x-dimension", (options.paper.widthPt / 72 * 2540).roundToInt())
-                            integer("y-dimension", (options.paper.heightPt / 72 * 2540).roundToInt())
+        var stopped: IOException? = null
+        var complete = false
+        val job = try {
+            client.request(
+                IppClient.PRINT_JOB,
+                operationAttributes = {
+                    name("job-name", options.jobName.take(80))
+                    mimeType("document-format", format)
+                },
+                jobAttributes = {
+                    if (mediaSource == null && mediaType == null) {
+                        keywords("media", options.paper.pwg)
+                    } else {
+                        collection("media-col") {
+                            collection("media-size") {
+                                // In hundredths of a millimeter
+                                integer("x-dimension", (options.paper.widthPt / 72 * 2540).roundToInt())
+                                integer("y-dimension", (options.paper.heightPt / 72 * 2540).roundToInt())
+                            }
+                            mediaSource?.let { keyword("media-source", it) }
+                            mediaType?.let { keyword("media-type", it) }
                         }
-                        mediaSource?.let { keyword("media-source", it) }
-                        mediaType?.let { keyword("media-type", it) }
                     }
-                }
-                if (sides.isNotEmpty()) keywords("sides", options.duplex.ipp)
-                if (printer.strings("print-color-mode-supported").isNotEmpty()) {
-                    keywords("print-color-mode", if (encoder.channels == 3) "color" else "monochrome")
-                }
-            },
-            document = {
-                try {
-                    RasterJob.write(it, encoder, source, pages, options, cancelled, onPage)
-                } catch (_: PrintCancelled) {
-                    // Finish the HTTP request, or the printer would wait for the rest of it. Then cancel the job.
-                    stopped = true
-                }
-            },
-        )
+                    if (sides.isNotEmpty()) keywords("sides", options.duplex.ipp)
+                    if (printer.strings("print-color-mode-supported").isNotEmpty()) {
+                        keywords("print-color-mode", if (encoder.channels == 3) "color" else "monochrome")
+                    }
+                },
+                document = {
+                    try {
+                        RasterJob.write(it, encoder, source, pages, options, cancelled, onPage)
+                    } catch (e: PrintCancelled) {
+                        // Finish the HTTP request, or the printer would wait for the rest of it. Then cancel the job.
+                        stopped = e
+                    } catch (e: PageError) {
+                        stopped = e
+                    }
+                    complete = true
+                },
+            )
+        } catch (e: ConnectionLost) {
+            stopped?.let { throw it }
+            if (!complete) throw e
+            throw IOException("The connection broke before the printer confirmed the job. Check if it printed before you try again.", e)
+        }
         val id = job.int("job-id")
-        if (stopped) {
+        stopped?.let {
             if (id != null) client.request(IppClient.CANCEL_JOB, { integer("job-id", id) })
-            throw PrintCancelled()
+            throw it
         }
         if (!job.ok) throw IOException("The printer rejected the job (IPP status ${hex(job.status)})")
         if (id == null) return
@@ -99,12 +109,26 @@ class IppPrinter(private val client: IppClient) {
     }
 
     private fun waitFor(id: Int, cancelled: () -> Boolean, onStatus: (String) -> Unit, pollMillis: Long) {
-        while (true) {
+        var failures = 0
+        /** The printer has the whole job by now, so losing touch with it does not mean that printing failed. */
+        fun ask(request: () -> IppResponse): IppResponse? = try {
+            request().also { failures = 0 }
+        } catch (e: PrintCancelled) {
+            throw e
+        } catch (_: IOException) {
+            failures++
+            null
+        }
+        while (failures < 3) {
             if (cancelled()) {
                 client.request(IppClient.CANCEL_JOB, { integer("job-id", id) })
                 throw PrintCancelled()
             }
-            val job = client.request(IppClient.GET_JOB_ATTRIBUTES, { integer("job-id", id) })
+            val job = ask { client.request(IppClient.GET_JOB_ATTRIBUTES, { integer("job-id", id) }) }
+            if (job == null) {
+                Thread.sleep(pollMillis)
+                continue
+            }
             // Some printers forget a job as soon as it is done.
             if (!job.ok) return
             when (job.int("job-state")) {
@@ -112,10 +136,12 @@ class IppPrinter(private val client: IppClient) {
                 8 -> throw IOException("The printer aborted the job" + reasons(job.strings("job-state-reasons")))
                 9, null -> return
             }
-            val printer = client.request(IppClient.GET_PRINTER_ATTRIBUTES, {
-                keywords("requested-attributes", "printer-state", "printer-state-reasons")
-            })
-            onStatus(reasons(printer.strings("printer-state-reasons")).removePrefix(": "))
+            val printer = ask {
+                client.request(IppClient.GET_PRINTER_ATTRIBUTES, {
+                    keywords("requested-attributes", "printer-state", "printer-state-reasons")
+                })
+            }
+            if (printer != null) onStatus(reasons(printer.strings("printer-state-reasons")).removePrefix(": "))
             Thread.sleep(pollMillis)
         }
     }

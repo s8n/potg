@@ -16,6 +16,9 @@ fun interface PageSource {
 
 class PrintCancelled : IOException("Canceled")
 
+/** A page of the document could not be read or drawn. The job was closed properly, up to the page before it. */
+class PageError(message: String, cause: Throwable) : IOException(message, cause)
+
 /** Turns rows of pixels into a printer language. One instance handles one job. */
 interface PageEncoder {
     val window: RasterWindow
@@ -38,7 +41,7 @@ interface PageEncoder {
 object RasterJob {
     /**
      * Writes a whole job. Copies are collated, and in duplex every copy starts on a new sheet.
-     * If canceled, the job is closed properly so that the printer does not wait for more.
+     * If canceled, or if a page cannot be read, the job is closed properly so that the printer does not wait for more.
      */
     fun write(
         out: OutputStream,
@@ -76,14 +79,24 @@ object RasterJob {
         val blank = Rows { _, row -> row.fill(-1) }
         encoder.begin(out, sequence.size)
         sequence.forEachIndexed { index, page ->
-            if (cancelled()) {
-                encoder.end(out)
-                out.flush()
-                throw PrintCancelled()
+            /** Runs [action], which must not touch the printer, and says which page it failed on. */
+            fun <T> reading(action: () -> T): T = try {
+                action()
+            } catch (e: OutOfMemoryError) {
+                throw PageError("Not enough memory. Try a lower quality.", e)
+            } catch (e: Exception) {
+                throw PageError("Page ${page!! + 1} cannot be read: ${e.message ?: e.javaClass.simpleName}", e)
             }
+            if (cancelled()) finish(PrintCancelled(), out, encoder)
             onPage(index, sequence.size)
             val flip = if (duplex && index % 2 == 1) encoder.sheetBack.flip(options.duplex) else Flip.NONE
-            val rows = if (page == null) blank else source.open(page, encoder.window, flip, encoder.channels)
+            val rows = if (page == null) blank else {
+                try {
+                    reading { source.open(page, encoder.window, flip, encoder.channels) }
+                } catch (e: PageError) {
+                    finish(e, out, encoder)
+                }
+            }
             var stoppedAtRow = false
             try {
                 encoder.page(out) { y, row ->
@@ -91,21 +104,34 @@ object RasterJob {
                         stoppedAtRow = true
                         throw PrintCancelled()
                     }
-                    rows.read(y, row)
+                    try {
+                        reading { rows.read(y, row) }
+                    } catch (e: PageError) {
+                        stoppedAtRow = true
+                        throw e
+                    }
                 }
-            } catch (e: PrintCancelled) {
+            } catch (e: IOException) {
                 // Only tidy up if we stopped between rows. If the transport gave up, it is no use writing more.
-                if (stoppedAtRow) {
-                    encoder.abortPage(out)
-                    encoder.end(out)
-                    out.flush()
-                }
+                if (stoppedAtRow) finish(e, out, encoder) { encoder.abortPage(out) }
                 throw e
             }
         }
         encoder.end(out)
         out.flush()
         onPage(sequence.size, sequence.size)
+    }
+
+    /** Ends a job early because of [reason]. */
+    private fun finish(reason: IOException, out: OutputStream, encoder: PageEncoder, abort: () -> Unit = {}): Nothing {
+        try {
+            abort()
+            encoder.end(out)
+            out.flush()
+        } catch (e: IOException) {
+            reason.addSuppressed(e)
+        }
+        throw reason
     }
 }
 

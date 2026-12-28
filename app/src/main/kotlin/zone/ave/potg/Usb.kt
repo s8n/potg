@@ -23,7 +23,9 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import zone.ave.potg.core.DeviceId
+import zone.ave.potg.core.ConnectionLost
 import zone.ave.potg.core.PrintCancelled
+import zone.ave.potg.core.PrinterConnection
 
 private class Port(val iface: UsbInterface, val out: UsbEndpoint, val input: UsbEndpoint?) {
     val ipp get() = iface.interfaceProtocol == 4
@@ -207,7 +209,7 @@ class UsbPrinterConnection internal constructor(
             }
             endsOnFullPacket = buffer.remaining() % outEndpoint.maxPacketSize == 0
             while (buffer.hasRemaining()) {
-                if (transfer(outEndpoint, buffer, null) == 0) throw IOException("Lost the connection to the printer")
+                if (transfer(outEndpoint, buffer, null) == 0) throw ConnectionLost("Lost the connection to the printer")
             }
             buffer.clear()
         }
@@ -254,20 +256,21 @@ class UsbPrinterConnection internal constructor(
         val request = UsbRequest()
         if (!request.initialize(connection, endpoint)) throw IOException("USB error while preparing a transfer")
         try {
-            if (!request.queue(buffer)) throw IOException("Lost the connection to the printer")
+            if (!request.queue(buffer)) throw ConnectionLost("Lost the connection to the printer")
             val began = System.nanoTime()
             var stalled = false
             while (true) {
                 try {
                     if (connection.requestWait(WAIT) === request) break
-                    throw IOException("Lost the connection to the printer")
+                    throw ConnectionLost("Lost the connection to the printer")
                 } catch (_: TimeoutException) {
                     val waited = (System.nanoTime() - began) / 1_000_000
                     val giveUp = timeout != null && waited > timeout
-                    if (giveUp || (cancelled() && waited > CANCEL_GRACE)) {
+                    // Replies get their full time even when canceled, as one says which job to cancel.
+                    if (giveUp || (timeout == null && cancelled() && waited > CANCEL_GRACE)) {
                         request.cancel()
                         runCatching { connection.requestWait(WAIT) }
-                        throw if (giveUp) IOException("The printer does not answer") else PrintCancelled()
+                        throw if (cancelled()) PrintCancelled() else IOException("The printer does not answer")
                     }
                     if (timeout == null && waited > STALL) {
                         stalled = true

@@ -23,23 +23,62 @@ class IppResponse(val status: Int, private val attributes: Map<String, List<Any>
     data class Resolution(val dpi: Int)
 }
 
-/** IPP over HTTP/1.1 on a pair of streams, enough to print to one printer. */
+/** The connection broke or was closed, as opposed to the printer answering that something is wrong. */
+class ConnectionLost(message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/**
+ * IPP over HTTP/1.1 on a pair of streams, enough to print to one printer. Printers may close the connection
+ * after any reply. [reconnect] opens another one; without it, as over USB, there is only the one.
+ */
 class IppClient(
     input: InputStream,
-    private val out: OutputStream,
+    private var out: OutputStream,
     private val host: String = "localhost",
     private val path: String = "/ipp/print",
     private val scheme: String = "ipp",
+    private val reconnect: (() -> Pair<InputStream, OutputStream>)? = null,
 ) {
-    private val input = input.buffered()
+    private var input = input.buffered()
     private var requestId = 0
+    private var used = false
+    private var closing = false
 
+    /**
+     * If the connection breaks, the request is sent again on a new one, but never with a [document], as that
+     * could print twice. Documents get a new connection from the start, so that they do not meet a dead one.
+     */
     fun request(
         operation: Int,
         operationAttributes: IppWriter.() -> Unit = {},
         jobAttributes: (IppWriter.() -> Unit)? = null,
         document: ((OutputStream) -> Unit)? = null,
     ): IppResponse {
+        val exchange = { exchange(operation, operationAttributes, jobAttributes, document) }
+        if (closing || (document != null && used)) renew()
+        return try {
+            exchange()
+        } catch (e: ConnectionLost) {
+            if (reconnect == null || document != null) throw e
+            renew()
+            exchange()
+        }
+    }
+
+    private fun renew() {
+        val (newInput, newOut) = reconnect?.invoke() ?: return
+        input = newInput.buffered()
+        out = newOut
+        used = false
+        closing = false
+    }
+
+    private fun exchange(
+        operation: Int,
+        operationAttributes: IppWriter.() -> Unit,
+        jobAttributes: (IppWriter.() -> Unit)?,
+        document: ((OutputStream) -> Unit)?,
+    ): IppResponse {
+        used = true
         val writer = IppWriter(operation, ++requestId, "$scheme://$host$path")
         writer.operationAttributes()
         if (jobAttributes != null) {
@@ -69,7 +108,7 @@ class IppClient(
         val line = ByteArrayOutputStream()
         while (true) {
             val b = input.read()
-            if (b < 0) throw EOFException("The printer closed the connection")
+            if (b < 0) throw ConnectionLost("The printer closed the connection")
             if (b == '\n'.code) return line.toString("ISO-8859-1").trimEnd('\r')
             line.write(b)
             if (line.size() > 16384) throw IOException("The printer sent an invalid reply")
@@ -89,6 +128,9 @@ class IppClient(
                 headers[line.substringBefore(':').trim().lowercase()] = line.substringAfter(':').trim()
             }
             if (code in 100..199) continue
+            val connection = headers["connection"].orEmpty()
+            closing = connection.contains("close", ignoreCase = true) ||
+                (statusLine.startsWith("HTTP/1.0") && !connection.contains("keep-alive", ignoreCase = true))
             val body = if (headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true) {
                 readChunks()
             } else {
@@ -116,7 +158,11 @@ class IppClient(
         }
     }
 
-    private fun readFully(size: Int) = ByteArray(size).also { DataInputStream(input).readFully(it) }
+    private fun readFully(size: Int) = try {
+        ByteArray(size).also { DataInputStream(input).readFully(it) }
+    } catch (e: EOFException) {
+        throw ConnectionLost("The printer closed the connection", e)
+    }
 
     companion object {
         const val PRINT_JOB = 0x0002

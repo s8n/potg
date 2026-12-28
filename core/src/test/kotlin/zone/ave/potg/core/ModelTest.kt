@@ -134,4 +134,10 @@ class ModelTest {
         val one = listOf(0 to Flip.NONE, 1 to Flip.ROTATE_180, 2 to Flip.NONE)
         assertEquals(one + one, opened)
     }
+
+    @Test
+    fun `knows gray printers`() {
+        for (text in listOf("W8,SRGB24,RS300", "W8-16,SRGB24,RS300", "")) assertTrue(text, UrfCapabilities(text).gray)
+        assertFalse(UrfCapabilities("SRGB24,RS300").gray)
+    }
 }

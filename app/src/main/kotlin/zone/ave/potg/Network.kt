@@ -29,7 +29,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import zone.ave.potg.core.DeviceId
 import zone.ave.potg.core.IppClient
-import zone.ave.potg.core.PrintCancelled
+import zone.ave.potg.core.NetworkConnection
 
 data class Endpoint(val host: String, val port: Int, val path: String = "") {
     fun toJson(): JSONObject = JSONObject().put("host", host).put("port", port).put("path", path)
@@ -84,6 +84,25 @@ object NetworkPrinters {
     fun save(context: Context, printer: NetworkPrinter) =
         store(context, saved(context).filter { it.key != printer.key } + printer)
 
+    /**
+     * Printers announce each way to reach them separately, so one may be saved before all are known. Adds the
+     * rest, which matters most for encryption. Returns whether there was anything to add.
+     */
+    @Synchronized
+    fun complete(context: Context, found: List<NetworkPrinter>): Boolean {
+        val before = saved(context)
+        val after = before.map { printer ->
+            val fresh = found.firstOrNull { it.key == printer.key } ?: return@map printer
+            val hosts = printer.endpoints.map { it.host }
+            // Another host would be a printer that has moved, which refresh() takes care of.
+            if (fresh.endpoints.any { it.host !in hosts }) return@map printer
+            printer.copy(ipp = printer.ipp ?: fresh.ipp, ipps = printer.ipps ?: fresh.ipps, raw = printer.raw ?: fresh.raw)
+        }
+        if (after == before) return false
+        store(context, after)
+        return true
+    }
+
     @Synchronized
     fun forget(context: Context, key: String) {
         store(context, saved(context).filter { it.key != key })
@@ -133,8 +152,8 @@ object NetworkPrinters {
         var problem: IOException? = null
         if (wanted.ipp != null || wanted.ipps != null) {
             try {
-                openIpp(context, wanted, { false }, {}).use { (_, client) ->
-                    val reply = client.request(IppClient.GET_PRINTER_ATTRIBUTES)
+                openIpp(context, wanted, { false }, {}).use { session ->
+                    val reply = session.client.request(IppClient.GET_PRINTER_ATTRIBUTES)
                     val model = reply.string("printer-make-and-model")
                     val id = reply.string("printer-device-id") ?: model?.let { "MDL:$it;" }.orEmpty()
                     result = result.copy(name = reply.string("printer-info")?.ifBlank { null } ?: model ?: wanted.name, id = id)
@@ -156,36 +175,45 @@ object NetworkPrinters {
         return result
     }
 
-    class IppSession(private val connection: NetworkConnection, private val client: IppClient) : AutoCloseable {
-        operator fun component1() = connection
-        operator fun component2() = client
+    /** An [IppClient] with the connection it uses at the moment. */
+    class IppSession(first: Socket, endpoint: Endpoint, scheme: String, connect: (Socket) -> NetworkConnection, again: () -> Socket) :
+        AutoCloseable {
+        private var connection = connect(first)
+        val client = IppClient(connection.input, connection.output, endpoint.authority, endpoint.path, scheme) {
+            // Some printers only take one connection at a time.
+            connection.close()
+            connection = connect(again())
+            connection.input to connection.output
+        }
+
         override fun close() = connection.close()
     }
 
     fun openIpp(context: Context, printer: NetworkPrinter, cancelled: () -> Boolean, onStall: (String?) -> Unit): IppSession {
         val pin = "cert/${printer.key}"
         val prefs = Printers.prefs(context)
-        fun session(endpoint: Endpoint, scheme: String, socket: Socket): IppSession {
-            val connection = NetworkConnection(socket, cancelled, onStall)
-            return IppSession(connection, IppClient(connection.input, connection.output, endpoint.authority, endpoint.path, scheme))
-        }
+        fun session(endpoint: Endpoint, scheme: String, open: () -> Socket) =
+            IppSession(open(), endpoint, scheme, { NetworkConnection(it, cancelled, onStall) }, open)
         printer.ipps?.let { endpoint ->
             val known = prefs.getString(pin, null)
             try {
-                val (socket, certificate) = openTls(endpoint)
-                if (known != null && known != certificate) {
-                    socket.close()
-                    throw IOException("The printer's certificate has changed. If you expected that, forget the printer and add it again.")
+                return session(endpoint, "ipps") {
+                    val expected = prefs.getString(pin, null)
+                    val (socket, certificate) = openTls(endpoint)
+                    if (expected != null && expected != certificate) {
+                        socket.close()
+                        throw IOException("The printer's certificate has changed. If you expected that, forget the printer and add it again.")
+                    }
+                    if (expected == null) prefs.edit { putString(pin, certificate) }
+                    socket
                 }
-                if (known == null) prefs.edit { putString(pin, certificate) }
-                return session(endpoint, "ipps", socket)
             } catch (e: SSLException) {
                 // Old printers offer encryption that Android rightly refuses. Never fall back once it has worked.
                 if (known != null || printer.ipp == null) throw IOException("Cannot connect securely: ${e.message}", e)
             }
         }
         val endpoint = printer.ipp ?: throw IOException("The printer does not support IPP")
-        return session(endpoint, "ipp", open(endpoint))
+        return session(endpoint, "ipp") { open(endpoint) }
     }
 
     fun openRaw(printer: NetworkPrinter, cancelled: () -> Boolean, onStall: (String?) -> Unit): NetworkConnection =
@@ -258,92 +286,6 @@ object NetworkPrinters {
         discovery.stop()
         if (result != printer) save(context, result)
         return result
-    }
-}
-
-/** A TCP connection to a printer that can be canceled and that notices when the printer stops taking data. */
-class NetworkConnection(
-    private val socket: Socket,
-    private val cancelled: () -> Boolean,
-    private val onStall: (String?) -> Unit,
-) : PrinterConnection {
-    /** When the write in progress began, or 0. Socket writes have no timeout of their own. */
-    @Volatile private var writingSince = 0L
-    @Volatile private var closed = false
-    @Volatile private var gaveUp = false
-
-    init {
-        socket.soTimeout = POLL
-        thread(name = "printer watchdog", isDaemon = true) {
-            var stalled = false
-            while (!closed) {
-                Thread.sleep(500)
-                val since = writingSince
-                val waited = if (since == 0L) 0 else (System.nanoTime() - since) / 1_000_000
-                if (waited > 3_000 && cancelled()) {
-                    gaveUp = true
-                    runCatching { socket.close() }
-                    return@thread
-                }
-                if (waited > 5_000 != stalled) {
-                    stalled = !stalled
-                    onStall(if (stalled) "The printer is not taking data. Is it out of paper?" else null)
-                }
-            }
-        }
-    }
-
-    override val output: OutputStream = object : OutputStream() {
-        private val target = socket.getOutputStream()
-
-        override fun write(b: Int) = write(byteArrayOf(b.toByte()))
-
-        override fun write(b: ByteArray, off: Int, len: Int) {
-            writingSince = System.nanoTime()
-            try {
-                target.write(b, off, len)
-            } catch (e: IOException) {
-                throw if (gaveUp) PrintCancelled() else IOException("Lost the connection to the printer", e)
-            } finally {
-                writingSince = 0
-            }
-        }
-
-        override fun flush() = target.flush()
-    }.let { java.io.BufferedOutputStream(it, 16384) }
-
-    override val input: InputStream = object : InputStream() {
-        private val source = socket.getInputStream()
-
-        override fun read(): Int {
-            val one = ByteArray(1)
-            return if (read(one, 0, 1) < 0) -1 else one[0].toInt() and 255
-        }
-
-        override fun read(b: ByteArray, off: Int, len: Int): Int {
-            val began = System.nanoTime()
-            while (true) {
-                try {
-                    return source.read(b, off, len)
-                } catch (_: SocketTimeoutException) {
-                    val waited = (System.nanoTime() - began) / 1_000_000
-                    if (cancelled() && waited > 3_000) throw PrintCancelled()
-                    if (waited > REPLY_TIMEOUT) throw IOException("The printer does not answer")
-                }
-            }
-        }
-    }
-
-    override fun problem(): String? = null
-
-    override fun close() {
-        closed = true
-        socket.close()
-    }
-
-    companion object {
-        const val POLL = 500
-        private const val REPLY_TIMEOUT = 30_000L
     }
 }
 

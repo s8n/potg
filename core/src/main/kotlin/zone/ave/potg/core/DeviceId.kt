@@ -146,7 +146,7 @@ class UrfCapabilities(text: String?) {
     val resolutions: List<Int> = keys.firstOrNull { it.startsWith("RS") }
         ?.drop(2)?.split('-')?.mapNotNull { it.toIntOrNull() }?.sorted().orEmpty()
     val color = keys.any { it.startsWith("SRGB24") }
-    val gray = keys.isEmpty() || "W8" in keys
+    val gray = keys.isEmpty() || keys.any { it == "W8" || it.startsWith("W8-") }
     val duplex = keys.any { it.startsWith("DM") }
     val sheetBack = when (keys.firstOrNull { it.startsWith("DM") }) {
         "DM2" -> SheetBack.FLIPPED

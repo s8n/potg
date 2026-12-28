@@ -22,8 +22,8 @@ android {
         applicationId = "zone.ave.potg"
         minSdk = 28
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.5.2"
+        versionCode = 9
+        versionName = "0.5.3"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
         }
