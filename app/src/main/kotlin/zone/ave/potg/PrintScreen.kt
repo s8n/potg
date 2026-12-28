@@ -252,7 +252,11 @@ private fun SettingsSummary(state: UiState, onClick: () -> Unit) = Row(
 ) {
     val o = state.options
     Column(Modifier.weight(1f)) {
-        val pages = if (state.range.isBlank()) null else "Pages ${state.range}"
+        val pages = when {
+            state.range.isNotBlank() -> "Pages ${state.range}"
+            state.pageCount > 1 -> "All ${state.pageCount} pages"
+            else -> null
+        }
         val sides = if (o.duplex == Duplex.NONE) "one-sided" else "two-sided"
         Text(listOfNotNull(pages, o.paper.label, sides, "${o.dpi} dpi").joinToString(", "))
         val tray = if (o.tray == Tray.AUTO) "Automatic tray" else o.tray.label
