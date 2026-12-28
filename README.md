@@ -8,7 +8,7 @@ You need Android 9 or later. USB printing also needs a phone or tablet that can 
 
 ## Status
 
-This is an early version, and **it has not been tried on a real printer yet**. The output has been checked with other software only; see [Testing](#testing).
+This is an early version. **It has been tried on one real printer**, a Brother MFC-L2800DW over USB. Its test page came out with the right layout and text, but grays are much too dark. All other drivers and network printing have been checked with other software only; see [Testing](#testing).
 
 ## Printers
 
@@ -24,7 +24,7 @@ potg asks the printer which languages it understands and picks a driver. You can
 | PostScript | Many office lasers | Color or mono |
 | AirPrint raster (URF) | Printers that accept URF without IPP | Color or mono |
 
-The first target is the Brother MFC-L2800DW, which uses the HBP driver over USB.
+The Brother MFC-L2800DW uses the HBP driver over USB.
 
 Tray and paper type can be chosen in the app, as far as the driver supports them. Jobs from Android's print dialog always use the automatic tray and plain paper.
 
@@ -59,9 +59,8 @@ For a signed release, put `storeFile`, `storePassword`, `keyAlias` and `keyPassw
 
 ## Code
 
-- `core` is plain Kotlin without Android: device ID parsing, driver choice, encoders and the IPP client.
-- `app` has the USB (`Usb.kt`) and network (`Network.kt`) connections, page rendering (`Documents.kt`), the job queue (`PrintJobs.kt`), the Android print service (`PotgPrintService.kt`) and the user interface. `App.kt` switches between the screens, and `MainViewModel.kt` holds their state.
-
+- `core` is plain Kotlin without Android: device ID parsing, driver choice, encoders, the IPP client and network connections.
+- `app` has USB connections (`Usb.kt`), the search for network printers (`Network.kt`), page rendering (`Documents.kt`), the job queue (`PrintJobs.kt`), the Android print service (`PotgPrintService.kt`) and the user interface. `App.kt` switches between the screens, and `MainViewModel.kt` holds their state.
 - `app/src/main/cpp` has Gutenprint 5.3.5 and foo2zjs. Each driver is built as a separate program that reads pages and writes printer data, so a crash in one only ends the job. Android only installs native files named `lib*.so`, hence their names.
 - `app/src/main/assets` has Gutenprint's data and the lists of models. `tools/foo2zjs-table.py` makes the foo2zjs list from its source tree.
 
@@ -71,7 +70,7 @@ To add a printer language, implement `PageEncoder` in `core`, add it to `Driver`
 
 - The HBP encoder has to write the same bytes as brlaser for a set of test pages.
 - URF, PWG raster and PackBits output is decoded again and compared with the input. URF and PWG files have also been read with libcups.
-- The IPP client is tested against scripted replies.
+- The IPP client is tested against scripted replies. It and raw network printing are also tested with local sockets that act like slow or broken printers.
 - Gutenprint and foo2zjs are tested with a few printers if they have been built for your computer:
 
       cmake -S app/src/main/cpp -B build/host && cmake --build build/host -j
@@ -79,12 +78,13 @@ To add a printer language, implement `PageEncoder` in `core`, add it to `Driver`
 
 These were checked by hand:
 
+- The test page on a Brother MFC-L2800DW over USB, with version 0.5.0.
 - IPP, with and without encryption, in an emulator against `ippeveprinter` from CUPS.
 - Every Gutenprint model that takes A4 produces output. Only one page, for the Epson Stylus Photo R300, was decoded and looked at.
 - For 21 of the 23 kinds of foo2zjs printers, A4 pages decode to what was sent. The HP LaserJet P1102 family and the Konica Minolta magicolor 2480 MF could not be decoded, so they are unchecked.
 - PostScript output was viewed in Ghostscript.
 
-PCL 5 output and mDNS discovery have not been checked, and the USB and network code has no automated tests.
+PCL 5 output and mDNS discovery have not been checked, and the USB code has no automated tests.
 
 ## License
 
