@@ -39,6 +39,7 @@ enum class Driver(val label: String) {
     IPP("IPP (AirPrint, Mopria)"),
     FOO2ZJS("foo2zjs"),
     ESCPR("Epson ESC/P-R"),
+    HPLIP("HPLIP"),
     CAPT("Canon CAPT"),
     GUTENPRINT("Gutenprint"),
     PCL5("PCL 5 (mono)"),
@@ -61,10 +62,11 @@ data class PrinterModel(val driver: Driver, val id: String, val name: String, va
 class Drivers(
     private val foo2zjs: Foo2zjsTable,
     val escpr: EscprTable,
+    val hplip: HplipTable,
     gutenprint: List<PrinterModel>,
     gutenprintIds: Map<String, String>,
 ) {
-    val models: List<PrinterModel> = (foo2zjs.models + escpr.models + CaptModel.models + gutenprint).sortedBy { it.name.lowercase() }
+    val models: List<PrinterModel> = (foo2zjs.models + escpr.models + hplip.models + CaptModel.models + gutenprint).sortedBy { it.name.lowercase() }
 
     private val byName = HashMap<String, MutableList<PrinterModel>>().also { index ->
         fun add(model: PrinterModel, name: String) = index.getOrPut(normalize(name)) { mutableListOf() }.let { if (model !in it) it += model }
@@ -76,6 +78,10 @@ class Drivers(
         for (model in escpr.models) {
             add(model, model.name)
             escpr.reportedName(model)?.let { add(model, it) }
+        }
+        for (model in hplip.models) {
+            add(model, model.name)
+            add(model, hplip.reportedName(model))
         }
         for (model in CaptModel.models) {
             add(model, model.name)
@@ -119,6 +125,7 @@ class Drivers(
     fun trays(choice: DriverChoice?): List<Tray> = when (choice?.driver) {
         Driver.FOO2ZJS -> foo2zjs.trays(choice.model!!)
         Driver.ESCPR -> escpr.trays(choice.model!!)
+        Driver.HPLIP -> hplip.trays(choice.model!!)
         Driver.CAPT, Driver.URF, null -> listOf(Tray.AUTO)
         Driver.POSTSCRIPT -> listOf(Tray.AUTO, Tray.MANUAL)
         else -> Tray.entries
@@ -128,6 +135,7 @@ class Drivers(
         Driver.HBP -> MediaType.entries.filter { it.pjl != null }
         Driver.FOO2ZJS -> foo2zjs.mediaTypes(choice.model!!)
         Driver.ESCPR -> escpr.mediaTypes(choice.model!!)
+        Driver.HPLIP -> hplip.mediaTypes(choice.model!!)
         Driver.CAPT -> CaptModel.TYPES
         Driver.IPP -> MediaType.entries
         Driver.GUTENPRINT -> MediaType.entries.filter { it.gutenprint.isNotEmpty() }
@@ -140,14 +148,15 @@ class Drivers(
     companion object {
         private val PCL = setOf("PCL", "PCL5", "PCL5E", "PCL5C", "PCL 5", "PCL 5E", "PCL 5C")
 
-        private val WITH_MODELS = setOf(Driver.FOO2ZJS, Driver.ESCPR, Driver.CAPT, Driver.GUTENPRINT)
+        private val WITH_MODELS = setOf(Driver.FOO2ZJS, Driver.ESCPR, Driver.HPLIP, Driver.CAPT, Driver.GUTENPRINT)
 
         /** Takes the tables in the app's assets. The one for Gutenprint is the output of `gutenprint_filter list`. */
-        fun load(foo2zjs: String, escpr: String, gutenprint: String): Drivers {
+        fun load(foo2zjs: String, escpr: String, hplip: String, gutenprint: String): Drivers {
             val rows = gutenprint.lineSequence().filter { it.isNotEmpty() }.map { it.split('\t') }.toList()
             return Drivers(
                 Foo2zjsTable(foo2zjs),
                 EscprTable(escpr),
+                HplipTable(hplip),
                 rows.map { PrinterModel(Driver.GUTENPRINT, it[0], it[1]) },
                 rows.associate { it[0] to it[2] },
             )

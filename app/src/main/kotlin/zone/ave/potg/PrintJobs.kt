@@ -19,6 +19,7 @@ import zone.ave.potg.core.Foo2zjsEncoder
 import zone.ave.potg.core.EscprEncoder
 import zone.ave.potg.core.GutenprintEncoder
 import zone.ave.potg.core.HbpEncoder
+import zone.ave.potg.core.HplipEncoder
 import zone.ave.potg.core.IppClient
 import zone.ave.potg.core.IppPrinter
 import zone.ave.potg.core.PageEncoder
@@ -224,6 +225,10 @@ object PrintJobs {
                 Foo2zjsEncoder(options, foo2zjs, Catalog.program(context, foo2zjs.program))
             }
             Driver.ESCPR -> EscprEncoder(options, Catalog.drivers(context).escpr.features(choice.model!!))
+            Driver.HPLIP -> {
+                val features = Catalog.drivers(context).hplip.features(choice.model!!)
+                HplipEncoder(options, features, Catalog.program(context, "hpcups_filter"))
+            }
             Driver.CAPT -> throw IOException("Canon CAPT printers only work over USB")
             Driver.GUTENPRINT -> GutenprintEncoder(options, choice.model!!, Catalog.program(context, "gutenprint_filter"))
             Driver.URF, Driver.IPP -> {

@@ -17,6 +17,7 @@ class ExternalTest {
     private val drivers = Drivers.load(
         File("../app/src/main/assets/foo2zjs.tsv").readText(),
         File("../app/src/main/assets/escpr.tsv").readText(),
+        File("../app/src/main/assets/hplip.tsv").readText(),
         File("../app/src/main/assets/gutenprint.tsv").readText(),
     )
 
@@ -25,9 +26,10 @@ class ExternalTest {
 
     private fun program(name: String) = Program("$directory/lib$name.so", mapOf("STP_DATA_PATH" to data))
 
-    private fun encoder(name: String, options: PrintOptions): PageEncoder {
-        val model = drivers.models.first { it.name == name }
+    private fun encoder(name: String, options: PrintOptions, driver: Driver? = null): PageEncoder {
+        val model = drivers.models.first { it.name == name && (driver == null || it.driver == driver) }
         if (model.driver == Driver.GUTENPRINT) return GutenprintEncoder(options, model, program("gutenprint_filter"))
+        if (model.driver == Driver.HPLIP) return HplipEncoder(options, drivers.hplip.features(model), program("hpcups_filter"))
         val job = drivers.foo2zjs(options, model)
         return Foo2zjsEncoder(options, job, program(job.program))
     }
@@ -55,6 +57,71 @@ class ExternalTest {
                 val out = print(name, PrintOptions(dpi = 300, color = color)) as ByteArrayOutputStream
                 assertTrue("$name $color", out.size() > 10_000)
             }
+        }
+    }
+
+    @Test
+    fun `every kind of HP printer prints`() {
+        // One model of each class, with every kind of output it has.
+        val kinds = drivers.hplip.models.distinctBy { drivers.hplip.features(it) }
+        assertTrue(kinds.size > 50)
+        kinds.parallelStream().forEach { model ->
+            val features = drivers.hplip.features(model)
+            val paper = if (features.area(Paper.A4, false) != null) Paper.A4 else Paper.LETTER
+            for (options in listOfNotNull(
+                PrintOptions(paper), PrintOptions(paper, dpi = 300, color = true),
+                PrintOptions(paper, duplex = Duplex.LONG_EDGE).takeIf { features.area(paper, true) != null },
+                PrintOptions(paper, color = true, mediaType = MediaType.GLOSSY_PHOTO).takeIf { MediaType.GLOSSY_PHOTO in drivers.hplip.mediaTypes(model) },
+            )) {
+                val out = ByteArrayOutputStream()
+                RasterJob.write(out, encoder(model.name, options, Driver.HPLIP), page, listOf(0), options)
+                assertTrue("${model.name} $options", out.size() > 5_000)
+            }
+        }
+    }
+
+    /** Undoes the PackBits lines of a laser, which are the simplest of HP's languages. */
+    @Test
+    fun `an HP laser gets the page that was sent`() {
+        val model = drivers.hplip.models.first { drivers.hplip.features(it).language == "ljmono" }
+        val encoder = encoder(model.name, PrintOptions(), Driver.HPLIP)
+        val window = encoder.window
+        val out = ByteArrayOutputStream()
+        RasterJob.write(out, encoder, page, listOf(0), PrintOptions())
+        val data = out.toString("ISO-8859-1")
+
+        val lines = ArrayList<ByteArray>()
+        val command = Regex("\u001b\\*b(\\d+)([MWY])")
+        var at = data.indexOf("\u001b*r1A")
+        while (true) {
+            val m = command.find(data, at) ?: break
+            val n = m.groupValues[1].toInt()
+            at = m.range.last + 1
+            when (m.groupValues[2]) {
+                "Y" -> repeat(n) { lines += ByteArray(window.width / 8) }
+                "W" -> {
+                    val packed = data.substring(at, at + n).toByteArray(Charsets.ISO_8859_1)
+                    at += n
+                    val line = ByteArrayOutputStream()
+                    var i = 0
+                    while (i < packed.size) {
+                        val c = packed[i++].toInt()
+                        if (c >= 0) repeat(c + 1) { line.write(packed[i++].toInt()) }
+                        else if (c != -128) packed[i++].let { b -> repeat(1 - c) { line.write(b.toInt()) } }
+                    }
+                    lines += line.toByteArray().copyOf(window.width / 8)
+                }
+            }
+        }
+        val gray = ByteArray(window.width)
+        val bits = ByteArray(window.width / 8)
+        val halftoner = Halftoner(window.width, Halftone.DIFFUSION)
+        val rows = page.open(0, window, Flip.NONE, 1)
+        for (y in 0 until window.height) {
+            rows.read(y, gray)
+            halftoner.convert(gray, bits, y)
+            // The driver marks the first line, as some lasers do not skip empty ones before it.
+            if (y > 0) assertArrayEquals("line $y", bits, lines.getOrElse(y) { ByteArray(bits.size) })
         }
     }
 

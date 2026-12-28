@@ -1,7 +1,8 @@
 # The programs below are run as separate processes, but Android only installs files from an APK's
 # library folder as executable if they are named lib*.so.
 cmake_minimum_required(VERSION 3.22)
-project(potg C)
+project(potg C CXX)
+set(CMAKE_CXX_STANDARD 14)
 
 # Third-party code, kept as released.
 add_compile_options(-w)
@@ -25,3 +26,7 @@ foreach(program foo2zjs foo2xqx foo2hp foo2lava foo2qpdl foo2slx foo2hiperc foo2
   add_filter(${program} foo2zjs/${program}.c)
   target_link_libraries(${program} jbig m)
 endforeach()
+
+file(GLOB hpcups_sources ${CMAKE_CURRENT_SOURCE_DIR}/hpcups/*.cpp)
+add_filter(hpcups_filter hpcups_filter.cpp ${hpcups_sources})
+target_include_directories(hpcups_filter PRIVATE hpcups_include hpcups)

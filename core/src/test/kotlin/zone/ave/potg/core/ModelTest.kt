@@ -9,6 +9,7 @@ class ModelTest {
     private val drivers = Drivers.load(
         File("../app/src/main/assets/foo2zjs.tsv").readText(),
         File("../app/src/main/assets/escpr.tsv").readText(),
+        File("../app/src/main/assets/hplip.tsv").readText(),
         File("../app/src/main/assets/gutenprint.tsv").readText(),
     )
 
@@ -27,6 +28,7 @@ class ModelTest {
         assertEquals("Canon LBP2900", model("MFG:Canon;MDL:LBP2900;CMD:CAPT;VER:1.0;CLS:PRINTER;DES:Canon LBP2900"))
         assertEquals("Canon LBP6000", model("MFG:Canon;MDL:LBP6000/LBP6018;CMD:CAPT;CLS:PRINTER;"))
         assertEquals("Canon PIXMA iP4000", model("MFG:Canon;CMD:BJL,BJRaster3,BSCCe;MDL:iP4000;CLS:PRINTER;"))
+        assertEquals("HP Officejet 4630 Series", model("MFG:HP;MDL:Officejet 4630 series;CMD:PCL3GUI,PJL,Automatic,JPEG;CLS:PRINTER;"))
         assertEquals("HP LaserJet 4", model("MFG:HP;MDL:LaserJet 4;CMD:PCL;"))
         assertNull(model("MFG:Acme;MDL:Unknown 1;CMD:ACME;"))
         assertTrue(first("MFG:HP;MDL:HP LaserJet P1005;CMD:ACL;")!!.model!!.needsFirmware)
@@ -35,7 +37,7 @@ class ModelTest {
 
     @Test
     fun `driver choices survive being stored`() {
-        for (id in listOf("MFG:Brother;CMD:HBP;", "MFG:Samsung;MDL:CLP-310 Series;", "MFG:EPSON;MDL:Stylus Photo R300;")) {
+        for (id in listOf("MFG:Brother;CMD:HBP;", "MFG:Samsung;MDL:CLP-310 Series;", "MFG:EPSON;MDL:Stylus Photo R300;", "MFG:HP;MDL:deskjet 3810;")) {
             val choice = first(id)!!
             assertEquals(choice, drivers.restore(choice.key))
             assertTrue(Tray.AUTO in drivers.trays(choice) && MediaType.PLAIN in drivers.mediaTypes(choice))

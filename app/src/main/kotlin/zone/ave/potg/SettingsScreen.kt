@@ -89,6 +89,12 @@ private val WORKS = listOf(
         "Gutenprint-AUTHORS.txt", "GPL-2.0.txt",
     ),
     Work(
+        "HPLIP", "BSD, GPL 2.0 or later",
+        "Copyright 1996-2015 HP Co. The driver for HP printers uses the open source part of hpcups from HPLIP 3.25.8, and the list of " +
+            "HP models comes from it. Its file ErnieFilter.cpp is under the GPL 2.0 or later. $NO_WARRANTY",
+        "HPLIP-BSD.txt", "GPL-2.0.txt",
+    ),
+    Work(
         "JBIG-KIT", GPL2,
         "Copyright 1995-2014 Markus Kuhn. Included in foo2zjs. $NO_WARRANTY",
         "GPL-2.0.txt",

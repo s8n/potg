@@ -306,8 +306,8 @@ private fun SettingsSummary(state: UiState, onClick: () -> Unit) = Row(
 }
 
 private val UiState.driver get() = printer?.driver?.driver
-private val HAS_COLOR = listOf(Driver.IPP, Driver.URF, Driver.ESCPR, Driver.GUTENPRINT, Driver.POSTSCRIPT)
-private val SAVES_TONER = listOf(null, Driver.HBP, Driver.PCL5, Driver.ESCPR, Driver.CAPT, Driver.GUTENPRINT)
+private val HAS_COLOR = listOf(Driver.IPP, Driver.URF, Driver.ESCPR, Driver.HPLIP, Driver.GUTENPRINT, Driver.POSTSCRIPT)
+private val SAVES_TONER = listOf(null, Driver.HBP, Driver.PCL5, Driver.ESCPR, Driver.HPLIP, Driver.CAPT, Driver.GUTENPRINT)
 private val HAS_HALFTONES = listOf(null, Driver.HBP, Driver.PCL5, Driver.CAPT, Driver.FOO2ZJS)
 
 @OptIn(ExperimentalMaterial3Api::class)

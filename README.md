@@ -19,6 +19,7 @@ potg asks the printer which languages it understands and picks a driver. You can
 | Brother laser (HBP) | Brother mono lasers that report `HBP` or `XL2HB` | Ported from [brlaser](https://github.com/Owl-Maintain/brlaser) |
 | IPP | Most printers with AirPrint or Mopria, over the network or IPP over USB | Color or mono, using Apple raster or PWG raster |
 | Epson ESC/P-R | About 580 newer Epson inkjets | Color or mono. Ported from Epson's Linux driver |
+| HPLIP | About 740 HP inkjets and lasers | Color or mono. Uses the open source part of [HPLIP](https://developers.hp.com/hp-linux-imaging-and-printing) |
 | Canon CAPT | Canon LBP2900, 3000, 3010, 3018, 3050, 3100, 3108, 3150, 6000 and 6018 | Mono, over USB only. Ported from [captdriver](https://github.com/mounaiban/captdriver) |
 | [Gutenprint](https://gimp-print.sourceforge.io/) | About 3,400 models, among them many Epson and Canon inkjets and PCL lasers | Color or mono |
 | [foo2zjs](https://github.com/OpenPrinting/foo2zjs) | About 90 lasers from HP, Samsung, Konica Minolta, Xerox, Dell, Oki, Lexmark and others that rely on the computer to draw the page | Mono only, also on color printers |
@@ -42,6 +43,7 @@ potg finds printers that announce themselves with mDNS (Bonjour), and you can al
 
 - **Label and receipt printers** are out of scope by design. potg prints pages on sheets of paper, and these printers need other sizes, settings and languages.
 - HP LaserJets that lose their firmware when switched off (1000, 1005, 1018, 1020, P1005 to P1008, P1505) only print after a computer has sent it. HP's firmware may not be redistributed, and potg does not send it.
+- HP printers that need HP's closed plugin on Linux only work if they also understand another language, such as AirPrint or PCL.
 - [SpliX](https://github.com/OpenPrinting/splix) cannot be included, because its license is GPL version 2 only. Some Samsung lasers work through foo2zjs instead.
 - Other Canon lasers that only understand CAPT, and printers that only understand PCL XL, are not supported.
 
@@ -63,8 +65,8 @@ For a signed release, put `storeFile`, `storePassword`, `keyAlias` and `keyPassw
 
 - `core` is plain Kotlin without Android: device ID parsing, driver choice, encoders, the IPP client and network connections.
 - `app` has USB connections (`Usb.kt`), the search for network printers (`Network.kt`), page rendering (`Documents.kt`), the job queue (`PrintJobs.kt`), the Android print service (`PotgPrintService.kt`) and the user interface. `App.kt` switches between the screens, and `MainViewModel.kt` holds their state.
-- `app/src/main/cpp` has Gutenprint 5.3.5 and foo2zjs. Each driver is built as a separate program that reads pages and writes printer data, so a crash in one only ends the job. Android only installs native files named `lib*.so`, hence their names.
-- `app/src/main/assets` has Gutenprint's data and the lists of models. `tools/foo2zjs-table.py` makes the foo2zjs list from its source tree, and `tools/escpr-table.py` makes the Epson list from the PPD files of Epson's driver.
+- `app/src/main/cpp` has Gutenprint 5.3.5, foo2zjs and parts of hpcups from HPLIP 3.25.8. Each driver is built as a separate program that reads pages and writes printer data, so a crash in one only ends the job. Android only installs native files named `lib*.so`, hence their names.
+- `app/src/main/assets` has Gutenprint's data and the lists of models. `tools/foo2zjs-table.py` makes the foo2zjs list from its source tree, `tools/hplip-table.py` makes the HP list from HPLIP's `hpcups.drv.in`, and `tools/escpr-table.py` makes the Epson list from the PPD files of Epson's driver.
 
 To add a printer language, implement `PageEncoder` in `core`, add it to `Driver` and `Drivers.candidates`, and create it in `PrintJobs.rawEncoder`.
 
@@ -75,7 +77,7 @@ To add a printer language, implement `PageEncoder` in `core`, add it to `Driver`
 - The CAPT driver is tested against a simulated printer, which decompresses the pages and compares them with the input. The simulation follows captdriver's notes, so mistakes in those would not show.
 - URF, PWG raster and PackBits output is decoded again and compared with the input. URF and PWG files have also been read with libcups.
 - The IPP client is tested against scripted replies. It and raw network printing are also tested with local sockets that act like slow or broken printers.
-- Gutenprint and foo2zjs are tested with a few printers if they have been built for your computer:
+- Gutenprint, foo2zjs and the HP driver are tested if they have been built for your computer:
 
       cmake -S app/src/main/cpp -B build/host && cmake --build build/host -j
       POTG_DRIVERS=$PWD/build/host ./gradlew :core:test
@@ -86,6 +88,7 @@ These were checked by hand:
 - IPP, with and without encryption, in an emulator against `ippeveprinter` from CUPS.
 - Every Gutenprint model that takes A4 produces output. Only one page, for the Epson Stylus Photo R300, was decoded and looked at.
 - For 21 of the 23 kinds of foo2zjs printers, A4 pages decode to what was sent. The HP LaserJet P1102 family and the Konica Minolta magicolor 2480 MF could not be decoded, so they are unchecked.
+- For every group of HP printers, the HP driver wrote the same bytes as HP's own CUPS filter for A4 pages on plain paper, apart from the names and times in the job header.
 - PostScript output was viewed in Ghostscript.
 
 PCL 5 output and mDNS discovery have not been checked, and the USB code has no automated tests.
@@ -100,6 +103,7 @@ GPL-3.0-or-later; see [LICENSE](LICENSE). It includes or builds on:
 - Gutenprint, GPL-2.0-or-later; see [AUTHORS](app/src/main/cpp/gutenprint/AUTHORS)
 - foo2zjs by Rick Richardson, GPL-2.0-or-later
 - the typeface [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the SIL Open Font License 1.1; see [its license](app/src/main/assets/licenses/OFL-1.1.txt)
+- hpcups from [HPLIP](https://developers.hp.com/hp-linux-imaging-and-printing), copyright HP Co., [BSD license](app/src/main/assets/licenses/HPLIP-BSD.txt); its `ErnieFilter.cpp` is GPL-2.0-or-later
 - JBIG-KIT by Markus Kuhn, GPL-2.0-or-later (part of foo2zjs)
 - Mini-XML by Michael Sweet, LGPL-2.0-or-later (part of Gutenprint)
 - a header from CUPS, copyright Easy Software Products, LGPL-2.0 (part of foo2zjs)
