@@ -18,6 +18,8 @@ potg asks the printer which languages it understands and picks a driver. You can
 |---|---|---|
 | Brother laser (HBP) | Brother mono lasers that report `HBP` or `XL2HB` | Ported from [brlaser](https://github.com/Owl-Maintain/brlaser) |
 | IPP | Most printers with AirPrint or Mopria, over the network or IPP over USB | Color or mono, using Apple raster or PWG raster |
+| Epson ESC/P-R | About 580 newer Epson inkjets | Color or mono. Ported from Epson's Linux driver |
+| Canon CAPT | Canon LBP2900, 3000, 3010, 3018, 3050, 3100, 3108, 3150, 6000 and 6018 | Mono, over USB only. Ported from [captdriver](https://github.com/mounaiban/captdriver) |
 | [Gutenprint](https://gimp-print.sourceforge.io/) | About 3,400 models, among them many Epson and Canon inkjets and PCL lasers | Color or mono |
 | [foo2zjs](https://github.com/OpenPrinting/foo2zjs) | About 90 lasers from HP, Samsung, Konica Minolta, Xerox, Dell, Oki, Lexmark and others that rely on the computer to draw the page | Mono only, also on color printers |
 | PCL 5 | Many office lasers | Mono |
@@ -41,7 +43,7 @@ potg finds printers that announce themselves with mDNS (Bonjour), and you can al
 - **Label and receipt printers** are out of scope by design. potg prints pages on sheets of paper, and these printers need other sizes, settings and languages.
 - HP LaserJets that lose their firmware when switched off (1000, 1005, 1018, 1020, P1005 to P1008, P1505) only print after a computer has sent it. HP's firmware may not be redistributed, and potg does not send it.
 - [SpliX](https://github.com/OpenPrinting/splix) cannot be included, because its license is GPL version 2 only. Some Samsung lasers work through foo2zjs instead.
-- Printers that only understand CAPT (many Canon lasers) or PCL XL are not supported.
+- Other Canon lasers that only understand CAPT, and printers that only understand PCL XL, are not supported.
 
 ## Building
 
@@ -62,13 +64,15 @@ For a signed release, put `storeFile`, `storePassword`, `keyAlias` and `keyPassw
 - `core` is plain Kotlin without Android: device ID parsing, driver choice, encoders, the IPP client and network connections.
 - `app` has USB connections (`Usb.kt`), the search for network printers (`Network.kt`), page rendering (`Documents.kt`), the job queue (`PrintJobs.kt`), the Android print service (`PotgPrintService.kt`) and the user interface. `App.kt` switches between the screens, and `MainViewModel.kt` holds their state.
 - `app/src/main/cpp` has Gutenprint 5.3.5 and foo2zjs. Each driver is built as a separate program that reads pages and writes printer data, so a crash in one only ends the job. Android only installs native files named `lib*.so`, hence their names.
-- `app/src/main/assets` has Gutenprint's data and the lists of models. `tools/foo2zjs-table.py` makes the foo2zjs list from its source tree.
+- `app/src/main/assets` has Gutenprint's data and the lists of models. `tools/foo2zjs-table.py` makes the foo2zjs list from its source tree, and `tools/escpr-table.py` makes the Epson list from the PPD files of Epson's driver.
 
 To add a printer language, implement `PageEncoder` in `core`, add it to `Driver` and `Drivers.candidates`, and create it in `PrintJobs.rawEncoder`.
 
 ## Testing
 
 - The HBP encoder has to write the same bytes as brlaser for a set of test pages.
+- The ESC/P-R encoder writes the same bytes as Epson's own filter for one-sided pages and for two-sided pages that flip on the short edge. This test only runs if `POTG_ESCPR` is the path of that filter.
+- The CAPT driver is tested against a simulated printer, which decompresses the pages and compares them with the input. The simulation follows captdriver's notes, so mistakes in those would not show.
 - URF, PWG raster and PackBits output is decoded again and compared with the input. URF and PWG files have also been read with libcups.
 - The IPP client is tested against scripted replies. It and raw network printing are also tested with local sockets that act like slow or broken printers.
 - Gutenprint and foo2zjs are tested with a few printers if they have been built for your computer:
@@ -91,6 +95,8 @@ PCL 5 output and mDNS discovery have not been checked, and the USB code has no a
 GPL-3.0-or-later; see [LICENSE](LICENSE). It includes or builds on:
 
 - brlaser, copyright 2013 Peter De Wachter, GPL-2.0-or-later (the HBP encoder is a port of it)
+- [captdriver](https://github.com/mounaiban/captdriver), copyright 2013 Alexey Galakhov and others, GPL-3.0-or-later (the CAPT driver is a port of it)
+- Epson Inkjet Printer Driver (ESC/P-R), copyright Seiko Epson Corporation, GPL-2.0-or-later (the ESC/P-R encoder is a port of it)
 - Gutenprint, GPL-2.0-or-later; see [AUTHORS](app/src/main/cpp/gutenprint/AUTHORS)
 - foo2zjs by Rick Richardson, GPL-2.0-or-later
 - the typeface [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the SIL Open Font License 1.1; see [its license](app/src/main/assets/licenses/OFL-1.1.txt)

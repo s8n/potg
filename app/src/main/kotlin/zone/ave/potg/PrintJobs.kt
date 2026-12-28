@@ -11,9 +11,12 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
+import zone.ave.potg.core.CaptEncoder
+import zone.ave.potg.core.CaptModel
 import zone.ave.potg.core.Driver
 import zone.ave.potg.core.DriverChoice
 import zone.ave.potg.core.Foo2zjsEncoder
+import zone.ave.potg.core.EscprEncoder
 import zone.ave.potg.core.GutenprintEncoder
 import zone.ave.potg.core.HbpEncoder
 import zone.ave.potg.core.IppClient
@@ -162,7 +165,11 @@ object PrintJobs {
                             IppPrinter(IppClient(connection.input, connection.output))
                                 .print(source, pages, job.options, stopped, onPage, onStatus)
                         } else {
-                            val encoder = rawEncoder(context, driver, job.options, printer)
+                            val encoder = if (driver.driver == Driver.CAPT) {
+                                CaptEncoder(job.options, CaptModel.of(driver.model!!), connection.input, stopped)
+                            } else {
+                                rawEncoder(context, driver, job.options, printer)
+                            }
                             RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
                             // Some printers drop what they have not processed yet when the interface is released.
                             Thread.sleep(2000)
@@ -216,6 +223,8 @@ object PrintJobs {
                 val foo2zjs = Catalog.drivers(context).foo2zjs(options, choice.model!!)
                 Foo2zjsEncoder(options, foo2zjs, Catalog.program(context, foo2zjs.program))
             }
+            Driver.ESCPR -> EscprEncoder(options, Catalog.drivers(context).escpr.features(choice.model!!))
+            Driver.CAPT -> throw IOException("Canon CAPT printers only work over USB")
             Driver.GUTENPRINT -> GutenprintEncoder(options, choice.model!!, Catalog.program(context, "gutenprint_filter"))
             Driver.URF, Driver.IPP -> {
                 val urf = UrfCapabilities(printer.deviceId?.urf)

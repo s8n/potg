@@ -57,7 +57,7 @@ object Catalog {
     @Volatile private var loaded: Drivers? = null
 
     fun drivers(context: Context): Drivers = loaded ?: synchronized(this) {
-        loaded ?: Drivers.load(asset(context, "foo2zjs.tsv"), asset(context, "gutenprint.tsv")).also { loaded = it }
+        loaded ?: Drivers.load(asset(context, "foo2zjs.tsv"), asset(context, "escpr.tsv"), asset(context, "gutenprint.tsv")).also { loaded = it }
     }
 
     private fun asset(context: Context, name: String) = context.assets.open(name).bufferedReader().use { it.readText() }

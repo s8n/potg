@@ -38,6 +38,8 @@ enum class Driver(val label: String) {
     HBP("Brother laser (HBP)"),
     IPP("IPP (AirPrint, Mopria)"),
     FOO2ZJS("foo2zjs"),
+    ESCPR("Epson ESC/P-R"),
+    CAPT("Canon CAPT"),
     GUTENPRINT("Gutenprint"),
     PCL5("PCL 5 (mono)"),
     POSTSCRIPT("PostScript"),
@@ -56,15 +58,28 @@ data class DriverChoice(val driver: Driver, val model: PrinterModel? = null) {
 data class PrinterModel(val driver: Driver, val id: String, val name: String, val needsFirmware: Boolean = false)
 
 /** Knows which printers can be driven, and how. */
-class Drivers(private val foo2zjs: Foo2zjsTable, gutenprint: List<PrinterModel>, gutenprintIds: Map<String, String>) {
-    val models: List<PrinterModel> = (foo2zjs.models + gutenprint).sortedBy { it.name.lowercase() }
+class Drivers(
+    private val foo2zjs: Foo2zjsTable,
+    val escpr: EscprTable,
+    gutenprint: List<PrinterModel>,
+    gutenprintIds: Map<String, String>,
+) {
+    val models: List<PrinterModel> = (foo2zjs.models + escpr.models + CaptModel.models + gutenprint).sortedBy { it.name.lowercase() }
 
     private val byName = HashMap<String, MutableList<PrinterModel>>().also { index ->
         fun add(model: PrinterModel, name: String) = index.getOrPut(normalize(name)) { mutableListOf() }.let { if (model !in it) it += model }
-        // foo2zjs goes first: where both know a printer, Gutenprint only has a generic entry for it.
+        // Gutenprint goes last: where others know a printer too, it often only has a generic entry for it.
         for (model in foo2zjs.models) {
             add(model, model.name)
             foo2zjs.reportedName(model)?.let { add(model, it) }
+        }
+        for (model in escpr.models) {
+            add(model, model.name)
+            escpr.reportedName(model)?.let { add(model, it) }
+        }
+        for (model in CaptModel.models) {
+            add(model, model.name)
+            add(model, CaptModel.of(model).reportedName)
         }
         for (model in gutenprint) {
             add(model, model.name)
@@ -83,6 +98,9 @@ class Drivers(private val foo2zjs: Foo2zjsTable, gutenprint: List<PrinterModel>,
             if (id?.model != null) {
                 byName[normalize("${id.make.orEmpty()} ${id.model}")].orEmpty().forEach { add(DriverChoice(it.driver, it)) }
             }
+            if (none { it.driver == Driver.ESCPR } && commands.any { it.startsWith("ESCPR") }) {
+                add(DriverChoice(Driver.ESCPR, EscprTable.GENERIC))
+            }
             if (commands.any { it in PCL }) add(DriverChoice(Driver.PCL5))
             if (commands.any { it.startsWith("POSTSCRIPT") || it == "PS" || it.startsWith("BR-SCRIPT") }) add(DriverChoice(Driver.POSTSCRIPT))
             if (id?.urf != null || "URF" in commands) add(DriverChoice(Driver.URF))
@@ -91,16 +109,17 @@ class Drivers(private val foo2zjs: Foo2zjsTable, gutenprint: List<PrinterModel>,
 
     fun restore(key: String?): DriverChoice? {
         val driver = Driver.entries.firstOrNull { it.name == key?.substringBefore('/') } ?: return null
-        if (driver != Driver.FOO2ZJS && driver != Driver.GUTENPRINT) return DriverChoice(driver)
+        if (driver !in WITH_MODELS) return DriverChoice(driver)
         val id = key!!.substringAfter('/')
-        return models.firstOrNull { it.driver == driver && it.id == id }?.let { DriverChoice(driver, it) }
+        return (models + EscprTable.GENERIC).firstOrNull { it.driver == driver && it.id == id }?.let { DriverChoice(driver, it) }
     }
 
     fun foo2zjs(options: PrintOptions, model: PrinterModel) = foo2zjs.job(options, model)
 
     fun trays(choice: DriverChoice?): List<Tray> = when (choice?.driver) {
         Driver.FOO2ZJS -> foo2zjs.trays(choice.model!!)
-        Driver.URF, null -> listOf(Tray.AUTO)
+        Driver.ESCPR -> escpr.trays(choice.model!!)
+        Driver.CAPT, Driver.URF, null -> listOf(Tray.AUTO)
         Driver.POSTSCRIPT -> listOf(Tray.AUTO, Tray.MANUAL)
         else -> Tray.entries
     }
@@ -108,6 +127,8 @@ class Drivers(private val foo2zjs: Foo2zjsTable, gutenprint: List<PrinterModel>,
     fun mediaTypes(choice: DriverChoice?): List<MediaType> = when (choice?.driver) {
         Driver.HBP -> MediaType.entries.filter { it.pjl != null }
         Driver.FOO2ZJS -> foo2zjs.mediaTypes(choice.model!!)
+        Driver.ESCPR -> escpr.mediaTypes(choice.model!!)
+        Driver.CAPT -> CaptModel.TYPES
         Driver.IPP -> MediaType.entries
         Driver.GUTENPRINT -> MediaType.entries.filter { it.gutenprint.isNotEmpty() }
         Driver.PCL5 -> listOf(
@@ -119,11 +140,14 @@ class Drivers(private val foo2zjs: Foo2zjsTable, gutenprint: List<PrinterModel>,
     companion object {
         private val PCL = setOf("PCL", "PCL5", "PCL5E", "PCL5C", "PCL 5", "PCL 5E", "PCL 5C")
 
-        /** Reads the output of `gutenprint_filter list`. */
-        fun load(foo2zjs: String, gutenprint: String): Drivers {
+        private val WITH_MODELS = setOf(Driver.FOO2ZJS, Driver.ESCPR, Driver.CAPT, Driver.GUTENPRINT)
+
+        /** Takes the tables in the app's assets. The one for Gutenprint is the output of `gutenprint_filter list`. */
+        fun load(foo2zjs: String, escpr: String, gutenprint: String): Drivers {
             val rows = gutenprint.lineSequence().filter { it.isNotEmpty() }.map { it.split('\t') }.toList()
             return Drivers(
                 Foo2zjsTable(foo2zjs),
+                EscprTable(escpr),
                 rows.map { PrinterModel(Driver.GUTENPRINT, it[0], it[1]) },
                 rows.associate { it[0] to it[2] },
             )

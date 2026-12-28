@@ -16,6 +16,7 @@ class ExternalTest {
     private val data = File("../app/src/main/assets/gutenprint").absolutePath
     private val drivers = Drivers.load(
         File("../app/src/main/assets/foo2zjs.tsv").readText(),
+        File("../app/src/main/assets/escpr.tsv").readText(),
         File("../app/src/main/assets/gutenprint.tsv").readText(),
     )
 

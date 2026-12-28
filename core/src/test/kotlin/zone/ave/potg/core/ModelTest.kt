@@ -8,6 +8,7 @@ import java.io.File
 class ModelTest {
     private val drivers = Drivers.load(
         File("../app/src/main/assets/foo2zjs.tsv").readText(),
+        File("../app/src/main/assets/escpr.tsv").readText(),
         File("../app/src/main/assets/gutenprint.tsv").readText(),
     )
 
@@ -21,6 +22,10 @@ class ModelTest {
         assertEquals("HP LaserJet Pro P1102", model("MFG:Hewlett-Packard;MDL:HP LaserJet Professional P1102;CMD:ZJS,PJL,ACL,HTTP;"))
         assertEquals("Samsung ML-1670", model("MFG:Samsung;MDL:ML-1670 Series;CMD:SPLC;"))
         assertEquals("Epson Stylus Photo R300", model("MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX;MDL:Stylus Photo R300;CLS:PRINTER;"))
+        assertEquals("Epson ET-2750", model("MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX,ESCPR7,END4,GENEP,URF;MDL:ET-2750 Series;CLS:PRINTER;"))
+        assertEquals(EscprTable.GENERIC, first("MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX,ESCPR7;MDL:ET-9999 Series;")!!.model)
+        assertEquals("Canon LBP2900", model("MFG:Canon;MDL:LBP2900;CMD:CAPT;VER:1.0;CLS:PRINTER;DES:Canon LBP2900"))
+        assertEquals("Canon LBP6000", model("MFG:Canon;MDL:LBP6000/LBP6018;CMD:CAPT;CLS:PRINTER;"))
         assertEquals("Canon PIXMA iP4000", model("MFG:Canon;CMD:BJL,BJRaster3,BSCCe;MDL:iP4000;CLS:PRINTER;"))
         assertEquals("HP LaserJet 4", model("MFG:HP;MDL:LaserJet 4;CMD:PCL;"))
         assertNull(model("MFG:Acme;MDL:Unknown 1;CMD:ACME;"))

@@ -63,9 +63,20 @@ private val WORKS = listOf(
         "GPL-2.0.txt",
     ),
     Work(
+        "captdriver", "GPL 3.0 or later",
+        "Copyright 2013 Alexey Galakhov and others. The driver for Canon CAPT lasers is a port of captdriver to Kotlin. $NO_WARRANTY",
+        "GPL-3.0.txt",
+    ),
+    Work(
         "CUPS raster header", "LGPL 2.0",
         "Copyright 1997-2006 by Easy Software Products. foo2zjs uses this header, which describes a file format of the Common UNIX Printing System.",
         "LGPL-2.0.txt",
+    ),
+    Work(
+        "Epson Inkjet Printer Driver (ESC/P-R)", GPL2,
+        "Copyright Seiko Epson Corporation 2002-2016. The driver for newer Epson inkjets is a port of it to Kotlin, " +
+            "and the list of their models comes from it. $NO_WARRANTY",
+        "GPL-2.0.txt",
     ),
     Work(
         "foo2zjs", GPL2,
