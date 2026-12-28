@@ -105,8 +105,8 @@ fun JobScreen(job: JobState) {
 @Composable
 private fun Paper(job: JobState) {
     // How much of the page is still inside the printer. Printers do not say, so this only follows whole pages.
-    val inside = remember { Animatable(1.05f) }
-    LaunchedEffect(job.sent, job.result) {
+    val inside = remember(job.id) { Animatable(1.05f) }
+    LaunchedEffect(job.id, job.sent, job.result) {
         if (job.result == JobState.Result.DONE) {
             inside.animateTo(-0.05f, tween(900, easing = FastOutSlowInEasing))
         } else if (job.result == null) {

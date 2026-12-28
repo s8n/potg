@@ -31,10 +31,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        model.stopDiscovery()
+        // Turning the phone should not start the search again.
+        if (!isChangingConfigurations) model.stopDiscovery()
     }
 
     private fun handle(intent: Intent) {
+        // Going back to the app from the list of recent apps repeats the intent that once started it.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         val uris = when (intent.action) {
             Intent.ACTION_VIEW -> listOfNotNull(intent.data)
             // The shared files are in the clip data for both kinds of SEND.

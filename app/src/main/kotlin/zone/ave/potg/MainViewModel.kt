@@ -13,9 +13,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -35,8 +39,8 @@ import zone.ave.potg.core.parsePageRange
 data class UiState(
     val printers: List<Printer> = emptyList(),
     val selected: String? = null,
-    /** Printers seen on the network that have not been added. */
-    val nearby: List<NetworkPrinter> = emptyList(),
+    /** Printers seen on the network, including those that have been added. */
+    val found: List<NetworkPrinter> = emptyList(),
     val contacting: Boolean = false,
     val models: List<PrinterModel> = emptyList(),
     val trays: List<Tray> = listOf(Tray.AUTO),
@@ -46,6 +50,8 @@ data class UiState(
     val range: String = "",
     /** Set when files are opened, until the app has gone to the print screen. */
     val opening: Boolean = false,
+    /** Whether files are being read, while the last document is still there. */
+    val loading: Boolean = false,
     val documentName: String? = null,
     val pageCount: Int = 0,
     val previewPage: Int = 0,
@@ -56,6 +62,7 @@ data class UiState(
     val wallpaperColors: Boolean = false,
 ) {
     val printer get() = printers.firstOrNull { it.key == selected }
+    val nearby get() = found.filter { new -> printers.none { it.key == new.key } }
     val pages get() = parsePageRange(range, pageCount)
 }
 
@@ -65,6 +72,10 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private var files: ImportedFiles? = null
     private var document: Document? = null
     private var previewJob: Job? = null
+    private var openJob: Job? = null
+
+    /** The printer that was chosen last, which may be unplugged at the moment. */
+    @Volatile private var chosen: String? = null
     private var discovery: NetworkDiscovery? = null
 
     private val usbReceiver = object : BroadcastReceiver() {
@@ -76,6 +87,10 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         app.registerReceiver(usbReceiver, IntentFilter(UsbManager.ACTION_USB_DEVICE_ATTACHED).apply {
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
         })
+        // A job may have got permission to use a printer, or found out what it is.
+        viewModelScope.launch {
+            PrintJobs.state.map { job -> job?.takeIf { it.result != null }?.id }.distinctUntilChanged().collect { if (it != null) refreshPrinters() }
+        }
     }
 
     override fun onCleared() {
@@ -87,9 +102,9 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun startDiscovery() {
         if (discovery != null) return
-        discovery = NetworkDiscovery(app) { found ->
-            state.update { s -> s.copy(nearby = found.filter { new -> s.printers.none { it.key == new.key } }) }
-        }.also { it.start() }
+        // The phone may be on another network than last time.
+        state.update { it.copy(found = emptyList()) }
+        discovery = NetworkDiscovery(app) { found -> state.update { it.copy(found = found) } }.also { it.start() }
     }
 
     fun stopDiscovery() {
@@ -110,13 +125,13 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     private fun loadPrinters(select: String? = null): List<Printer> {
         val printers = Printers.list(app)
         val drivers = Catalog.drivers(app)
+        if (select != null) chosen = select
         state.update { s ->
-            val wanted = select ?: s.selected
+            val wanted = chosen
             val keep = wanted?.takeIf { key -> printers.any { it.key == key } || (BuildConfig.DEBUG && key == FILE_PRINTER) }
             s.copy(
                 printers = printers,
                 selected = keep ?: printers.firstOrNull()?.key,
-                nearby = s.nearby.filter { new -> printers.none { it.key == new.key } },
                 models = drivers.models,
             ).suitOptions(drivers)
         }
@@ -139,6 +154,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun identify(printer: Printer, askPermission: Boolean = true) = viewModelScope.launch(Dispatchers.IO) {
         val device = (printer.link as? Link.Usb)?.device ?: return@launch
+        if (askPermission) clearMessage()
         val error = try {
             if (askPermission && !UsbPrinters.ensurePermission(app, device)) "No permission to use the printer"
             else {
@@ -224,8 +240,10 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun open(uris: List<Uri>) {
         if (uris.isEmpty()) return
-        state.update { it.copy(opening = true) }
-        viewModelScope.launch {
+        state.update { it.copy(opening = true, loading = true, message = null) }
+        // Reading a large file takes a while, and only the last one that was opened counts.
+        openJob?.cancel()
+        openJob = viewModelScope.launch {
             val error = withContext(Dispatchers.IO) {
                 try {
                     val imported = ImportedFiles.import(app, uris)
@@ -235,22 +253,35 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                         imported.delete()
                         throw e
                     }
-                    documentLock.withLock {
-                        document?.close()
-                        // A job may still be reading the old files; those are cleared on the next start.
-                        if (PrintJobs.isIdle()) files?.delete()
-                        files = imported
-                        document = opened
+                    try {
+                        documentLock.withLock {
+                            ensureActive()
+                            document?.close()
+                            // A job may still be reading the old files; those are cleared on the next start.
+                            if (PrintJobs.isIdle()) files?.delete()
+                            files = imported
+                            document = opened
+                        }
+                    } catch (e: CancellationException) {
+                        opened.close()
+                        imported.delete()
+                        throw e
                     }
                     state.update {
-                        it.copy(documentName = imported.name, pageCount = opened.pageCount, previewPage = 0, preview = null, range = "")
+                        it.copy(
+                            documentName = imported.name, pageCount = opened.pageCount, previewPage = 0, preview = null, range = "",
+                            options = it.options.copy(copies = 1),
+                        )
                     }
                     null
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     "Cannot open this file: ${e.message}"
                 }
             }
-            if (error != null) state.update { it.copy(message = error) } else drawPreview()
+            state.update { it.copy(loading = false, message = error ?: it.message) }
+            if (error == null) drawPreview()
         }
     }
 
@@ -268,6 +299,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
 
     fun print() {
         val s = state.value
+        if (s.loading) return
         val files = files ?: return
         submit(s.selected ?: return, s.options.copy(jobName = files.name), s.pages, s.preview) { files.open() }
     }
@@ -317,6 +349,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 state.update { it.copy(message = "No permission to use the printer") }
                 return@launch
             }
+            clearMessage()
             PrintJobs.submit(app, key, options, s.fit, pages, OwnJob(printer?.name ?: "File", preview), document = document)
             if (printer != null) PrintJobService.start(app)
         }

@@ -36,11 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -71,13 +67,14 @@ import zone.ave.potg.core.Tray
 fun PrintScreen(
     state: UiState,
     model: MainViewModel,
+    panel: Boolean,
+    onPanel: (Boolean) -> Unit,
     onOpen: () -> Unit,
     onPrinters: () -> Unit,
     onSettings: () -> Unit,
     onSetUp: (String) -> Unit,
     onPrint: () -> Unit,
 ) {
-    var settings by rememberSaveable { mutableStateOf(false) }
     val hasDocument = state.pageCount > 0
     val document = @Composable { modifier: Modifier ->
         if (hasDocument) DocumentPreview(state, model, onOpen, modifier) else NoDocument(onOpen, modifier)
@@ -86,7 +83,7 @@ fun PrintScreen(
         Column(modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp), Arrangement.spacedBy(10.dp)) {
             if (hasDocument) {
                 Copies(state.options.copies) { model.setOptions(state.options.copy(copies = it)) }
-                SettingsSummary(state) { settings = true }
+                SettingsSummary(state) { onPanel(true) }
             }
             PrintButton(state, onOpen, onPrinters, onSetUp, onPrint)
         }
@@ -115,7 +112,7 @@ fun PrintScreen(
             }
         }
     }
-    if (settings) SettingsSheet(state, model) { settings = false }
+    if (panel) SettingsSheet(state, model) { onPanel(false) }
 }
 
 @Composable
@@ -151,6 +148,7 @@ private fun PrinterCard(state: UiState, modifier: Modifier, onClick: () -> Unit)
 private fun PrintButton(state: UiState, onOpen: () -> Unit, onPrinters: () -> Unit, onSetUp: (String) -> Unit, onPrint: () -> Unit) {
     val printer = state.printer
     when {
+        state.loading -> BigButton("Opening", enabled = false) {}
         state.pageCount == 0 -> BigButton("Open files", onClick = onOpen)
         state.selected == null -> BigButton("Choose a printer", onClick = onPrinters)
         // A printer that has not been identified yet may still get a driver when the job starts.

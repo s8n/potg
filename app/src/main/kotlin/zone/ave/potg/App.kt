@@ -35,6 +35,8 @@ fun App(model: MainViewModel) {
     var about by rememberSaveable { mutableStateOf<String?>(null) }
     /** The entry that [Place.LICENSE] shows. */
     var license by rememberSaveable { mutableStateOf(0) }
+    /** Whether the print settings are open on top of [Place.PRINT]. */
+    var panel by rememberSaveable { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { model.open(it) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -51,14 +53,24 @@ fun App(model: MainViewModel) {
 
     LaunchedEffect(state.added) {
         val printer = state.printers.firstOrNull { it.key == state.added } ?: return@LaunchedEffect
-        if (printer.driver == null) setUp(printer.key) else place = Place.PRINT
+        // Contacting a printer takes a while, so another screen may be open by now.
+        if (place == Place.PRINTERS) {
+            if (printer.driver == null) setUp(printer.key) else place = Place.PRINT
+        }
         model.clearAdded()
+    }
+
+    LaunchedEffect(state.printers) {
+        // The models are there once the printers have been listed for the first time.
+        val gone = state.models.isNotEmpty() && state.printers.none { it.key == about }
+        if (gone && (place == Place.PRINTER || place == Place.MODEL)) place = Place.PRINTERS
     }
 
     // Files can also come from other apps, whatever screen this one was left on.
     LaunchedEffect(state.opening) {
         if (!state.opening) return@LaunchedEffect
         place = Place.PRINT
+        panel = false
         if (job?.result != null) PrintJobs.dismiss()
         model.clearOpening()
     }
@@ -78,7 +90,8 @@ fun App(model: MainViewModel) {
                 val printer = state.printers.firstOrNull { it.key == about }
                 when {
                     place == Place.PRINT -> PrintScreen(
-                        state, model,
+                        state, model, panel,
+                        onPanel = { panel = it },
                         onOpen = { picker.launch(arrayOf("application/pdf", "image/*")) },
                         onPrinters = { place = Place.PRINTERS },
                         onSettings = { place = Place.SETTINGS },
@@ -101,7 +114,7 @@ fun App(model: MainViewModel) {
                         onChooseModel = { place = Place.MODEL },
                         onTestPage = { start { model.printTestPage(printer.key) } },
                     )
-                    // Also when a printer has been unplugged or forgotten.
+                    // Also for a moment when a printer has been unplugged or forgotten.
                     else -> PrintersScreen(
                         state, model,
                         onBack = { place = Place.PRINT },
