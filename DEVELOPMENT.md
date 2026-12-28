@@ -55,7 +55,7 @@ Required repository secrets:
 
 ### Automated tests (`./gradlew :core:test`)
 
-- **HBP:** compares output byte-for-byte against brlaser golden output (`core/src/test/brlaser/`).
+- **HBP:** compares output byte-for-byte against expected output from brlaser, generated with `core/src/test/brlaser/golden.cc`.
 - **ESC/P-R:** compares output byte-for-byte against Epson's filter for simplex and short-edge duplex pages (runs when `POTG_ESCPR` points to that filter binary).
 - **CAPT:** decodes output with a simulated printer based on captdriver's notes and compares it to the input. (Bugs in those notes would not be caught.)
 - **URF / PWG raster / PackBits:** round-trip decoded and compared against input. URF and PWG output have also been checked with `libcups`.
@@ -76,7 +76,7 @@ Required repository secrets:
 - **HPLIP:** across every HP printer group, output matched HP's own CUPS filter for A4 plain paper apart from job-header names and timestamps.
 - **PostScript:** output inspected in Ghostscript.
 
-**Not yet checked:** PCL 5 output, mDNS discovery, and automated USB tests.
+PCL 5 output and mDNS discovery have not been checked, and the USB code has no automated tests.
 
 ## Third-party licenses
 

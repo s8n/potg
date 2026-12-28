@@ -1,0 +1,67 @@
+name: Printer report
+description: Tell us how a printer works with PrintOnTheGo, whether it prints well or not at all
+title: "Printer: "
+labels: ["printer"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Reports of printers that work are as useful as problems. Please print the test page first: open **Printers**, tap the button next to your printer, then **Print test page**.
+  - type: input
+    id: model
+    attributes:
+      label: Printer model
+      placeholder: Brother MFC-L2800DW
+    validations:
+      required: true
+  - type: dropdown
+    id: connection
+    attributes:
+      label: Connection
+      options:
+        - USB
+        - Network
+    validations:
+      required: true
+  - type: input
+    id: driver
+    attributes:
+      label: Driver
+      description: Shown on the printer's page and on the test page.
+      placeholder: Brother laser (HBP)
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - The test page looks right
+        - It prints, but something is wrong
+        - It prints garbage
+        - Nothing prints
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details
+      description: What looks wrong, what the app said, and any settings you changed, such as Grays or Gray level.
+  - type: textarea
+    id: photo
+    attributes:
+      label: Photo of the test page
+      description: Drag a photo here. Even white light works best. The page shows the printer's name, which for network printers can be a name you chose or an address, so cover that if you would rather not share it.
+  - type: input
+    id: version
+    attributes:
+      label: PrintOnTheGo version
+      description: Shown under Settings.
+      placeholder: 0.7.0
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 10 Pro, Android 17

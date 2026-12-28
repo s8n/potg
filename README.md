@@ -4,7 +4,15 @@ PrintOnTheGo (`potg`) is an Android app for printing PDFs and images directly to
 
 Requires Android 9 or later. USB printing requires USB host (OTG) support, and most phones will need a USB-C to USB-A adapter.
 
-> **Early release.** Real-hardware testing so far has been limited to one USB printer; the other drivers and network printing have only been tested in software. Bug reports and test results from other printers are welcome.
+> **Early release.** Real-hardware testing so far has been limited to one USB printer (Brother MFC-L2800DW); the other drivers and network printing have only been tested in software. Bug reports and [test results from other printers](https://github.com/s8n/potg/issues/new?template=printer-report.yml) are welcome.
+
+| Print screen | Print settings | Test page |
+|---|---|---|
+| ![A document ready to print, with the pages, copies and settings below it](docs/screenshots/print.png) | ![Print settings, with paper, quality and the gray level slider](docs/screenshots/settings.png) | ![The test page, with a color wheel, gray steps, line widths and rulers](docs/screenshots/test-page.png) |
+
+## Install
+
+Download the APK from the [latest release](https://github.com/s8n/potg/releases/latest) and open it on your phone. Android may ask you to allow installs from your browser or file manager.
 
 ## Using the app
 
@@ -20,7 +28,7 @@ In the app, you can configure:
 
 ### Grays and toner spread
 
-Laser toner spreads slightly around each dot, which can make grays print darker than intended. For drivers where potg handles halftoning itself (HBP, PCL 5, foo2zjs, CAPT, and HP lasers), you can switch between **Fine detail** and **Smooth dots** and adjust the **Gray level** slider in print settings or on the printer's setup page. The setting is saved per printer, applies to the test page, and leaves solid black text unchanged.
+Laser toner spreads slightly around each dot, which can make grays print darker than intended. Where potg turns grays into dots itself (HBP, PCL 5, foo2zjs, CAPT, and HP lasers), it lightens them to compensate. For these drivers, print settings let you switch between **Fine detail** and **Smooth dots** and adjust the **Gray level** slider, which is also on the printer's setup page. The gray level is saved per printer and also applies to the test page. Solid black text does not change.
 
 ## Supported printers
 
@@ -51,11 +59,11 @@ A few notes on permissions and security:
 
 ### Unsupported printers
 
-- **Label and receipt printers** are out of scope; potg targets sheet-fed page printing.
-- **Firmware-loading HP LaserJets** (1000, 1005, 1018, 1020, P1005–P1008, P1505) require uploading HP's proprietary firmware after power-on, which potg cannot redistribute or send.
-- **HP printers requiring HP's closed plugin** only work if they also speak another supported language (such as AirPrint or PCL).
-- **SpliX-only printers** are not supported because SpliX is GPL-2.0-only. Some Samsung lasers are covered by foo2zjs instead.
-- **Other CAPT-only Canon lasers** and **PCL XL-only printers** are not supported.
+- Label and receipt printers are out of scope; potg targets sheet-fed page printing.
+- Firmware-loading HP LaserJets (1000, 1005, 1018, 1020, P1005–P1008, P1505) require uploading HP's proprietary firmware after power-on, which potg cannot redistribute or send.
+- HP printers requiring HP's closed plugin only work if they also speak another supported language (such as AirPrint or PCL).
+- SpliX-only printers are not supported because SpliX is GPL-2.0-only. Some Samsung lasers are covered by foo2zjs instead.
+- Other CAPT-only Canon lasers and PCL XL-only printers are not supported.
 
 ## Development
 
