@@ -53,7 +53,7 @@ class HbpEncoder(private val options: PrintOptions) : PageEncoder {
 
     override fun page(out: OutputStream, rows: Rows) {
         val gray = ByteArray(window.width)
-        val halftoner = Halftoner(window.width, options.halftone)
+        val halftoner = Halftoner(window.width, options.halftone, options.lightness)
         encodeBits(out, window.height, (window.width + 7) / 8) { y, bits ->
             rows.read(y, gray)
             halftoner.convert(gray, bits, y)

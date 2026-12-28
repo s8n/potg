@@ -28,11 +28,14 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private const val SOURCE = "github.com/s8n/potg"
 
 /** Something in this app that comes with a license. The [files] are in assets/licenses. */
 private class Work(val name: String, val license: String, val notice: String, vararg val files: String)
@@ -128,6 +131,10 @@ fun SettingsScreen(state: UiState, model: MainViewModel, onBack: () -> Unit, onL
                 Text(stringResource(R.string.app_name), Modifier.weight(1f))
                 Muted("Version ${BuildConfig.VERSION_NAME}")
             }
+            Line()
+            val browser = LocalUriHandler.current
+            // Fails if there is no browser, in which case the address is still there to read.
+            LinkRow("Source code", SOURCE) { runCatching { browser.openUri("https://$SOURCE") } }
             Line()
             LinkRow("Licenses", "Free software in this app", onLicenses)
         }

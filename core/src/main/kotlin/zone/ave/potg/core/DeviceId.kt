@@ -120,6 +120,13 @@ class Drivers(
         return (models + EscprTable.GENERIC).firstOrNull { it.driver == driver && it.id == id }?.let { DriverChoice(driver, it) }
     }
 
+    /** Whether the app turns grays into dots itself. Otherwise the printer or an external driver does. */
+    fun makesDots(choice: DriverChoice?): Boolean = when (choice?.driver) {
+        Driver.HBP, Driver.PCL5, Driver.CAPT, Driver.FOO2ZJS -> true
+        Driver.HPLIP -> hplip.features(choice.model!!).modes.any { it.isBits }
+        else -> false
+    }
+
     fun foo2zjs(options: PrintOptions, model: PrinterModel) = foo2zjs.job(options, model)
 
     fun trays(choice: DriverChoice?): List<Tray> = when (choice?.driver) {
@@ -148,7 +155,8 @@ class Drivers(
     companion object {
         private val PCL = setOf("PCL", "PCL5", "PCL5E", "PCL5C", "PCL 5", "PCL 5E", "PCL 5C")
 
-        private val WITH_MODELS = setOf(Driver.FOO2ZJS, Driver.ESCPR, Driver.HPLIP, Driver.CAPT, Driver.GUTENPRINT)
+        /** These cannot be used without a model. */
+        val WITH_MODELS = setOf(Driver.FOO2ZJS, Driver.ESCPR, Driver.HPLIP, Driver.CAPT, Driver.GUTENPRINT)
 
         /** Takes the tables in the app's assets. The one for Gutenprint is the output of `gutenprint_filter list`. */
         fun load(foo2zjs: String, escpr: String, hplip: String, gutenprint: String): Drivers {

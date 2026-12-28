@@ -308,7 +308,6 @@ private fun SettingsSummary(state: UiState, onClick: () -> Unit) = Row(
 private val UiState.driver get() = printer?.driver?.driver
 private val HAS_COLOR = listOf(Driver.IPP, Driver.URF, Driver.ESCPR, Driver.HPLIP, Driver.GUTENPRINT, Driver.POSTSCRIPT)
 private val SAVES_TONER = listOf(null, Driver.HBP, Driver.PCL5, Driver.ESCPR, Driver.HPLIP, Driver.CAPT, Driver.GUTENPRINT)
-private val HAS_HALFTONES = listOf(null, Driver.HBP, Driver.PCL5, Driver.CAPT, Driver.FOO2ZJS)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -334,8 +333,14 @@ private fun SettingsSheet(state: UiState, model: MainViewModel, onClosed: () -> 
                 }
                 Choice("Quality", "${o.dpi} dpi", listOf(600, 300), { "$it dpi" }) { model.setOptions(o.copy(dpi = it)) }
                 Line()
-                if (state.driver in HAS_HALFTONES) {
+                val printer = state.printer
+                // Without a printer this is the one in debug builds that writes a file.
+                if (printer == null || printer.makesDots) {
                     Choice("Grays", o.halftone.label, Halftone.entries, { it.label }) { model.setOptions(o.copy(halftone = it)) }
+                    Line()
+                }
+                if (printer != null && printer.makesDots) {
+                    Lightness(printer, model)
                     Line()
                 }
                 Toggle("Fit to paper", state.fit, onChange = model::setFit)

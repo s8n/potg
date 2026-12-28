@@ -8,7 +8,7 @@ You need Android 9 or later. USB printing also needs a phone or tablet that can 
 
 ## Status
 
-This is an early version. **It has been tried on one real printer**, a Brother MFC-L2800DW over USB. Its test page came out with the right layout and text, but grays are much too dark. All other drivers and network printing have been checked with other software only; see [Testing](#testing).
+This is an early version. **It has been tried on one real printer**, a Brother MFC-L2800DW over USB. Its test page came out with the right layout and text, but grays were much too dark. Version 0.7.0 makes grays lighter to correct this, which has not been tried on paper yet. All other drivers and network printing have been checked with other software only; see [Testing](#testing).
 
 ## Printers
 
@@ -30,6 +30,10 @@ potg asks the printer which languages it understands and picks a driver. You can
 The Brother MFC-L2800DW uses the HBP driver over USB.
 
 Tray and paper type can be chosen in the app, as far as the driver supports them. Jobs from Android's print dialog always use the automatic tray and plain paper.
+
+### Grays
+
+Laser toner spreads a little around every dot, so grays come out darker than they should. Where potg makes the dots itself (HBP, PCL 5, foo2zjs, CAPT and HP lasers), it sends lighter grays to make up for that. How much toner spreads depends on the printer, so there is a **Gray level** slider in the print settings and on the printer's own page. It is saved per printer, and the test page uses it too. Text and other solid black do not change.
 
 ### Network printers
 
@@ -59,7 +63,15 @@ Debug builds add a "File (debug)" printer, which writes the HBP data it would ha
     adb exec-out run-as zone.ave.potg cat files/output.prn > output.prn
     brdecode output.prn page
 
-For a signed release, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `keystore.properties`.
+For a signed release, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `keystore.properties` and run `./gradlew :app:assembleRelease`.
+
+### Releases
+
+When a release is published on GitHub, `.github/workflows/release.yml` builds its tag, signs the APK and attaches it to the release. The tag has to be `versionName` from `app/build.gradle.kts`, with or without a `v` in front. The workflow needs three repository secrets:
+
+- `SIGNING_KEYSTORE_BASE64`: the keystore, encoded with `base64 -w0`
+- `SIGNING_KEYSTORE_PASSWORD`: the password of both the keystore and the key
+- `SIGNING_KEY_ALIAS`: the name of the key
 
 ## Code
 

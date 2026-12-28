@@ -106,7 +106,7 @@ object NetworkPrinters {
     @Synchronized
     fun forget(context: Context, key: String) {
         store(context, saved(context).filter { it.key != key })
-        Printers.prefs(context).edit { remove("cert/$key").remove("driver/$key") }
+        Printers.prefs(context).edit { remove("cert/$key").remove("driver/$key").remove("lightness/$key") }
     }
 
     private fun store(context: Context, printers: List<NetworkPrinter>) = Printers.prefs(context).edit {
@@ -117,9 +117,11 @@ object NetworkPrinters {
         val id = printer.id.ifEmpty { null }?.let(DeviceId::parse)
         val hasRaw = printer.raw != null
         val hasIpp = printer.ipp != null || printer.ipps != null
+        val chosen = Printers.chosenDriver(context, printer.key)
+        val candidates = Catalog.drivers(context).candidates(id, hasRaw, hasIpp)
         return Printer(
-            printer.key, printer.name, Link.Network(printer), true, id, hasRaw, hasIpp,
-            Printers.chosenDriver(context, printer.key), Catalog.drivers(context).candidates(id, hasRaw, hasIpp),
+            printer.key, printer.name.ifBlank { printer.endpoints.firstOrNull()?.host ?: "Network printer" }, Link.Network(printer), true, id, hasRaw, hasIpp,
+            chosen, candidates, Printers.lightness(context, printer.key), Catalog.drivers(context).makesDots(chosen ?: candidates.firstOrNull()),
         )
     }
 
@@ -156,7 +158,7 @@ object NetworkPrinters {
                     val reply = session.client.request(IppClient.GET_PRINTER_ATTRIBUTES)
                     val model = reply.string("printer-make-and-model")
                     val id = reply.string("printer-device-id") ?: model?.let { "MDL:$it;" }.orEmpty()
-                    result = result.copy(name = reply.string("printer-info")?.ifBlank { null } ?: model ?: wanted.name, id = id)
+                    result = result.copy(name = reply.string("printer-info")?.ifBlank { null } ?: model?.ifBlank { null } ?: wanted.name, id = id)
                 }
             } catch (e: IOException) {
                 problem = e

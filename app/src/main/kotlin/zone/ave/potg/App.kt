@@ -30,6 +30,7 @@ private enum class Place(val back: Place?) { PRINT(null), PRINTERS(PRINT), PRINT
 fun App(model: MainViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     val job by PrintJobs.state.collectAsStateWithLifecycle()
+    val missed by PrintJobs.missed.collectAsStateWithLifecycle()
     var place by rememberSaveable { mutableStateOf(Place.PRINT) }
     /** The printer that [Place.PRINTER] and [Place.MODEL] are about. */
     var about by rememberSaveable { mutableStateOf<String?>(null) }
@@ -70,16 +71,17 @@ fun App(model: MainViewModel) {
         if (!state.opening) return@LaunchedEffect
         place = Place.PRINT
         panel = null
-        if (job?.result != null) PrintJobs.dismiss()
+        job?.let { PrintJobs.dismiss(it.id) }
         model.clearOpening()
     }
 
     PotgTheme(state.wallpaperColors) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // Jobs from Android's print dialog are shown while they run, but their results belong in that dialog.
-            val shown = job?.takeIf { it.result == null || (it.own != null && it.result != JobState.Result.CANCELLED) }
+            val shown = job?.takeIf { it.result == null } ?: missed.firstOrNull()
+                ?: job?.takeIf { it.own != null && it.result != JobState.Result.CANCELLED }
             if (shown != null) {
-                BackHandler(shown.result != null) { PrintJobs.dismiss() }
+                BackHandler(shown.result != null) { PrintJobs.dismiss(shown.id) }
                 JobScreen(shown)
                 return@Surface
             }

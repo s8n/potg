@@ -78,6 +78,8 @@ data class PrintOptions(
     val color: Boolean = false,
     val tonerSave: Boolean = false,
     val halftone: Halftone = Halftone.DIFFUSION,
+    /** Makes grays lighter or, below 0, darker. Only for drivers where [Drivers.makesDots] is true. */
+    val lightness: Int = 0,
     val jobName: String = "potg",
     val tray: Tray = Tray.AUTO,
     val mediaType: MediaType = MediaType.PLAIN,

@@ -204,7 +204,7 @@ class Foo2zjsEncoder(private val options: PrintOptions, private val job: Foo2zjs
         val gray = ByteArray(window.width)
         val bits = ByteArray((window.width + 7) / 8)
         val wide = ByteArray((pixelsWide + 7) / 8)
-        val halftoner = Halftoner(window.width, options.halftone)
+        val halftoner = Halftoner(window.width, options.halftone, options.lightness)
         for (y in 0 until window.height) {
             rows.read(y, gray)
             halftoner.convert(gray, bits, y)

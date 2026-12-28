@@ -4,7 +4,6 @@ package zone.ave.potg.core
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
-import java.io.EOFException
 import java.io.FilterOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -36,12 +35,16 @@ class IppClient(
     private val host: String = "localhost",
     private val path: String = "/ipp/print",
     private val scheme: String = "ipp",
+    private val replyMillis: Long = 120_000,
     private val reconnect: (() -> Pair<InputStream, OutputStream>)? = null,
 ) {
     private var input = input.buffered()
     private var requestId = 0
     private var used = false
     private var closing = false
+
+    /** When to give up on the reply being read. Each read has its own timeout, but a printer could send nonsense forever. */
+    private var deadline = 0L
 
     /**
      * If the connection breaks, the request is sent again on a new one, but never with a [document], as that
@@ -107,6 +110,7 @@ class IppClient(
     private fun readLine(): String {
         val line = ByteArrayOutputStream()
         while (true) {
+            checkDeadline()
             val b = input.read()
             if (b < 0) throw ConnectionLost("The printer closed the connection")
             if (b == '\n'.code) return line.toString("ISO-8859-1").trimEnd('\r')
@@ -115,7 +119,12 @@ class IppClient(
         }
     }
 
+    private fun checkDeadline() {
+        if (System.nanoTime() - deadline > 0) throw IOException("The printer's reply takes too long")
+    }
+
     private fun readHttpBody(): ByteArray {
+        deadline = System.nanoTime() + replyMillis * 1_000_000
         while (true) {
             var statusLine = readLine()
             while (statusLine.isBlank()) statusLine = readLine()
@@ -158,10 +167,16 @@ class IppClient(
         }
     }
 
-    private fun readFully(size: Int) = try {
-        ByteArray(size).also { DataInputStream(input).readFully(it) }
-    } catch (e: EOFException) {
-        throw ConnectionLost("The printer closed the connection", e)
+    private fun readFully(size: Int): ByteArray {
+        val data = ByteArray(size)
+        var done = 0
+        while (done < size) {
+            checkDeadline()
+            val n = input.read(data, done, size - done)
+            if (n < 0) throw ConnectionLost("The printer closed the connection")
+            done += n
+        }
+        return data
     }
 
     companion object {

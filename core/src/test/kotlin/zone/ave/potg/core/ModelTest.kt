@@ -129,8 +129,25 @@ class ModelTest {
                 tone.convert(gray, bits, y)
                 black += bits.sumOf { Integer.bitCount(it.toInt() and 255) }
             }
-            assertEquals("$mode $level", 1 - level / 255.0, black / 65536.0, 0.02)
+            assertEquals("$mode $level", 1 - Halftoner.tones(mode, 0)[level] / 255.0, black / 65536.0, 0.02)
         }
+    }
+
+    @Test
+    fun `gray correction keeps the ends and the order`() {
+        for (mode in Halftone.entries) {
+            val all = (-Halftoner.MAX_LIGHTNESS..Halftoner.MAX_LIGHTNESS).map { Halftoner.tones(mode, it) }
+            for (tones in all) {
+                assertEquals(0, tones[0])
+                assertEquals(255, tones[255])
+                assertTrue(tones.all { it in 0..255 })
+                assertTrue((1..255).all { tones[it] >= tones[it - 1] })
+            }
+            // Each step is lighter than the one before, and without a choice grays are lightened.
+            assertTrue(all.zipWithNext().all { (darker, lighter) -> lighter[128] > darker[128] })
+            assertTrue(Halftoner.tones(mode, 0)[128] > 140)
+        }
+        assertTrue(Halftoner.tones(Halftone.DIFFUSION, 0)[128] > Halftoner.tones(Halftone.DOTS, 0)[128])
     }
 
     @Test

@@ -95,7 +95,7 @@ fun JobScreen(job: JobState) {
                         PrintJobs.cancel(job.id)
                     }
                 } else {
-                    BigButton(if (job.result == JobState.Result.FAILED) "Close" else "Done", onClick = PrintJobs::dismiss)
+                    BigButton(if (job.result == JobState.Result.FAILED) "Close" else "Done", onClick = { PrintJobs.dismiss(job.id) })
                 }
             }
         }
@@ -125,7 +125,7 @@ private fun Paper(job: JobState) {
 private fun JobState.texts(): Pair<String, String?> {
     val printer = own?.printer
     return when (result) {
-        JobState.Result.DONE -> "Sent to the printer" to printer
+        JobState.Result.DONE -> "Sent to the printer" to (status?.let { "The printer now says: $it" } ?: printer)
         JobState.Result.CANCELLED -> "Canceled" to printer
         JobState.Result.FAILED -> "Printing failed" to status
         null -> when {

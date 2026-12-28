@@ -30,11 +30,10 @@ class PrintJobService : Service() {
         if (intent?.action == ACTION_CANCEL) {
             PrintJobs.cancel(intent.getIntExtra(EXTRA_ID, 0))
         }
-        val notifications = getSystemService(NotificationManager::class.java)
-        notifications.createNotificationChannel(NotificationChannel(CHANNEL, "Printing", NotificationManager.IMPORTANCE_LOW))
+        val notifications = notifications(this)
         try {
             ServiceCompat.startForeground(
-                this, NOTIFICATION, notification(PrintJobs.state.value),
+                this, NOTIFICATION, notification(this, PrintJobs.state.value),
                 if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0,
             )
         } catch (e: RuntimeException) {
@@ -50,10 +49,9 @@ class PrintJobService : Service() {
                 PrintJobs.state.collect { state ->
                     if (PrintJobs.isIdle()) {
                         ServiceCompat.stopForeground(this@PrintJobService, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                        if (state?.result == JobState.Result.FAILED) notifications.notify(RESULT, notification(state))
                         stopSelf()
                     } else {
-                        notifications.notify(NOTIFICATION, notification(state))
+                        notifications.notify(NOTIFICATION, notification(this@PrintJobService, state))
                     }
                 }
             }
@@ -61,40 +59,49 @@ class PrintJobService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun notification(state: JobState?): Notification {
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val builder = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_print)
-            .setContentTitle(state?.name ?: "Printing")
-            .setContentText(state?.describe())
-            .setContentIntent(open)
-            .setOnlyAlertOnce(true)
-        if (state != null && state.result == null) {
-            val cancel = Intent(this, PrintJobService::class.java).setAction(ACTION_CANCEL).putExtra(EXTRA_ID, state.id)
-            builder.setOngoing(true)
-                .setProgress(state.pages, state.page, state.pages == 0)
-                .addAction(
-                    0, "Cancel",
-                    PendingIntent.getService(this, state.id, cancel, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
-                )
-        } else {
-            builder.setAutoCancel(true)
-        }
-        return builder.build()
-    }
-
     override fun onDestroy() = scope.cancel()
 
     companion object {
         private const val CHANNEL = "printing"
         private const val NOTIFICATION = 1
-        private const val RESULT = 2
+        /** Plus the job's ID, so that one failure does not replace another. */
+        private const val RESULTS = 1
         private const val ACTION_CANCEL = "cancel"
         private const val EXTRA_ID = "id"
+
+        /** Tells about a failed job. The service may be busy with the next one or not running at all. */
+        fun showFailure(context: Context, state: JobState) =
+            notifications(context).notify(RESULTS + state.id, notification(context, state))
 
         /** Call only while the app is visible. startForegroundService() would crash the app if Android said no. */
         fun start(context: Context) {
             context.startService(Intent(context, PrintJobService::class.java))
+        }
+
+        private fun notifications(context: Context) = context.getSystemService(NotificationManager::class.java).apply {
+            createNotificationChannel(NotificationChannel(CHANNEL, "Printing", NotificationManager.IMPORTANCE_LOW))
+        }
+
+        private fun notification(context: Context, state: JobState?): Notification {
+            val open = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            val builder = NotificationCompat.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_print)
+                .setContentTitle(state?.name ?: "Printing")
+                .setContentText(state?.describe())
+                .setContentIntent(open)
+                .setOnlyAlertOnce(true)
+            if (state != null && state.result == null) {
+                val cancel = Intent(context, PrintJobService::class.java).setAction(ACTION_CANCEL).putExtra(EXTRA_ID, state.id)
+                builder.setOngoing(true)
+                    .setProgress(state.pages, state.page, state.pages == 0)
+                    .addAction(
+                        0, "Cancel",
+                        PendingIntent.getService(context, state.id, cancel, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT),
+                    )
+            } else {
+                builder.setAutoCancel(true)
+            }
+            return builder.build()
         }
     }
 }

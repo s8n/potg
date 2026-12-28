@@ -74,11 +74,15 @@ object PrintJobs {
 
     private val executor = Executors.newSingleThreadExecutor { Thread(it, "print") }
     private val mutableState = MutableStateFlow<JobState?>(null)
+    private val mutableMissed = MutableStateFlow<List<JobState>>(emptyList())
     private val jobs = LinkedHashMap<Int, Job>()
     private var nextId = 1
 
     /** The job being printed, or the last one. */
     val state: StateFlow<JobState?> = mutableState
+
+    /** Failed jobs from the app that another job has replaced in [state] before the user could see it. */
+    val missed: StateFlow<List<JobState>> = mutableMissed
 
     @Synchronized
     fun submit(
@@ -107,13 +111,16 @@ object PrintJobs {
     @Synchronized
     fun isIdle() = jobs.isEmpty()
 
-    fun dismiss() = mutableState.update { if (it?.result != null) null else it }
+    /** Forgets the result of a job that is over. */
+    fun dismiss(id: Int) {
+        mutableMissed.update { missed -> missed.filter { it.id != id } }
+        mutableState.update { if (it?.id == id && it.result != null) null else it }
+    }
 
     private fun run(context: Context, job: Job) {
         mutableState.value = JobState(job.id, job.options.jobName, status = "Starting", own = job.own)
         val (result, message) = try {
-            print(context, job)
-            JobState.Result.DONE to null
+            JobState.Result.DONE to print(context, job)
         } catch (_: PrintCancelled) {
             JobState.Result.CANCELLED to null
         } catch (e: Exception) {
@@ -124,7 +131,14 @@ object PrintJobs {
             JobState.Result.FAILED to "Not enough memory. Try a lower quality."
         }
         val finished = mutableState.value!!.copy(status = message, stalled = false, result = result)
-        synchronized(this) { jobs.remove(job.id) }
+        val more = synchronized(this) {
+            jobs.remove(job.id)
+            jobs.isNotEmpty()
+        }
+        if (result == JobState.Result.FAILED && job.own != null) {
+            if (more) mutableMissed.update { it + finished }
+            PrintJobService.showFailure(context, finished)
+        }
         mutableState.value = finished
         job.onFinished(finished)
     }
@@ -133,7 +147,9 @@ object PrintJobs {
     private fun update(job: Job, change: (JobState) -> JobState) =
         mutableState.update { if (it?.id == job.id && it.result == null) change(it) else it }
 
-    private fun print(context: Context, job: Job) {
+    /** Returns something the user should know although the job was sent, or null. */
+    private fun print(context: Context, job: Job): String? {
+        var note: String? = null
         val stopped = { job.stop.get() }
         val onPage = { done: Int, total: Int ->
             update(job) {
@@ -149,10 +165,11 @@ object PrintJobs {
                 File(context.filesDir, "output.prn").outputStream().buffered().use {
                     RasterJob.write(it, HbpEncoder(job.options), source, pages, job.options, stopped, onPage)
                 }
-                return
+                return null
             }
 
             var printer = Printers.find(context, job.printerKey) ?: throw IOException("The printer is not connected")
+            val options = job.options.copy(lightness = printer.lightness)
             when (val link = printer.link) {
                 is Link.Usb -> {
                     if (!printer.permitted) onStatus("Waiting for permission to use the printer")
@@ -164,17 +181,18 @@ object PrintJobs {
                     UsbPrinters.connect(context, link.device, driver.driver == Driver.IPP, stopped, onStall).use { connection ->
                         if (driver.driver == Driver.IPP) {
                             IppPrinter(IppClient(connection.input, connection.output))
-                                .print(source, pages, job.options, stopped, onPage, onStatus)
+                                .print(source, pages, options, stopped, onPage, onStatus)
                         } else {
                             val encoder = if (driver.driver == Driver.CAPT) {
-                                CaptEncoder(job.options, CaptModel.of(driver.model!!), connection.input, stopped)
+                                CaptEncoder(options, CaptModel.of(driver.model!!), connection.input, stopped)
                             } else {
-                                rawEncoder(context, driver, job.options, printer)
+                                rawEncoder(context, driver, options, printer)
                             }
-                            RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
+                            RasterJob.write(connection.output, encoder, source, pages, options, stopped, onPage)
                             // Some printers drop what they have not processed yet when the interface is released.
                             Thread.sleep(2000)
-                            connection.problem()?.let { throw IOException("The job was sent, but: $it") }
+                            // If this was the last sheet, the printer is out of paper and yet the job is fine.
+                            note = connection.problem()
                         }
                     }
                 }
@@ -183,14 +201,14 @@ object PrintJobs {
                     onStatus("Connecting")
                     if (driver.driver == Driver.IPP) {
                         connect(context, link.printer) { NetworkPrinters.openIpp(context, it, stopped, onStall) }.use { session ->
-                            IppPrinter(session.client).print(source, pages, job.options, stopped, onPage, onStatus)
+                            IppPrinter(session.client).print(source, pages, options, stopped, onPage, onStatus)
                         }
                     } else {
                         // Before connecting, as this may find that the options do not suit the printer.
-                        val encoder = rawEncoder(context, driver, job.options, printer)
+                        val encoder = rawEncoder(context, driver, options, printer)
                         connect(context, link.printer) { NetworkPrinters.openRaw(it, stopped, onStall) }.use { connection ->
                             try {
-                                RasterJob.write(connection.output, encoder, source, pages, job.options, stopped, onPage)
+                                RasterJob.write(connection.output, encoder, source, pages, options, stopped, onPage)
                             } catch (e: PageError) {
                                 connection.finish(3000)
                                 throw e
@@ -201,6 +219,7 @@ object PrintJobs {
                 }
             }
         }
+        return note
     }
 
     private fun driverOf(printer: Printer) = printer.driver

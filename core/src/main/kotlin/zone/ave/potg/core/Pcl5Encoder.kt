@@ -49,7 +49,7 @@ class Pcl5Encoder(private val options: PrintOptions) : PageEncoder {
     override fun page(out: OutputStream, rows: Rows) {
         val gray = ByteArray(window.width)
         val bits = ByteArray(window.width / 8)
-        val halftoner = Halftoner(window.width, options.halftone)
+        val halftoner = Halftoner(window.width, options.halftone, options.lightness)
         out.ascii("$ESC*p0x0Y$ESC*r0F$ESC*r${window.width}S$ESC*r1A$ESC*b2M")
         var blank = 0
         for (y in 0 until window.height) {

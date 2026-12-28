@@ -5,7 +5,10 @@ import java.io.IOException
 
 /** HP printers known to HPLIP. The table is made by tools/hplip-table.py, which describes its format. */
 class HplipTable(text: String) {
-    class Mode(val color: Boolean, val quality: String, val dpi: Int, val space: Int, val settings: List<String>)
+    class Mode(val color: Boolean, val quality: String, val dpi: Int, val space: Int, val settings: List<String>) {
+        /** Whether the driver wants finished dots instead of colors. */
+        val isBits get() = space == 3
+    }
     class Area(val code: String, val left: Double, val bottom: Double, val right: Double, val top: Double)
 
     class Features(rows: List<List<String>>) {
@@ -70,7 +73,7 @@ class HplipEncoder(private val options: PrintOptions, private val printer: Hplip
             else -> listOf("N", "P", "D")
         }
         mode = printer.modes.minWith(compareBy({ it.color != options.color }, { qualities.indexOf(it.quality) }))
-        bits = mode.space == 3
+        bits = mode.isBits
         channels = if (options.color && mode.color) 3 else 1
         val scale = mode.dpi / 72.0
         window = RasterWindow(
@@ -121,7 +124,7 @@ class HplipEncoder(private val options: PrintOptions, private val printer: Hplip
     override fun writeRows(rows: Rows) {
         val row = ByteArray(window.width * channels)
         val sent = if (channels == 3) row else ByteArray(rowSize)
-        val halftoner = Halftoner(window.width, options.halftone)
+        val halftoner = Halftoner(window.width, options.halftone, options.lightness)
         for (y in 0 until window.height) {
             rows.read(y, row)
             if (bits) halftoner.convert(row, sent, y)

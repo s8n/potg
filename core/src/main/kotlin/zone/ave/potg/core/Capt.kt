@@ -75,7 +75,7 @@ class CaptEncoder(
     override fun page(out: OutputStream, rows: Rows) {
         val gray = ByteArray(window.width)
         val bits = ByteArray(lineSize)
-        val halftoner = Halftoner(window.width, options.halftone)
+        val halftoner = Halftoner(window.width, options.halftone, options.lightness)
         val bands = mutableListOf<ByteArray>()
         for (top in 0 until window.height step BAND) {
             val lines = minOf(BAND, window.height - top)

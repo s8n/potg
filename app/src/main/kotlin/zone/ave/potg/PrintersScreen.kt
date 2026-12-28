@@ -26,10 +26,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,13 +40,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import zone.ave.potg.core.DriverChoice
+import zone.ave.potg.core.Halftoner
 import zone.ave.potg.core.PrinterModel
 
 @Composable
@@ -181,6 +187,10 @@ fun PrinterScreen(printer: Printer, model: MainViewModel, onBack: () -> Unit, on
                     Text("Choose a model instead", Modifier.weight(1f))
                     Icon(Icons.Next, null)
                 }
+                if (printer.makesDots) {
+                    Line()
+                    Lightness(printer, model, inset)
+                }
             }
         }
         if (printer.driver?.model?.needsFirmware == true) {
@@ -200,6 +210,32 @@ fun PrinterScreen(printer: Printer, model: MainViewModel, onBack: () -> Unit, on
             }
         }
     }
+}
+
+/** Makes grays lighter or darker on one printer. Text and other solid black stay as they are. */
+@Composable
+fun Lightness(printer: Printer, model: MainViewModel, modifier: Modifier = Modifier) = Column(modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+    var value by remember(printer.key, printer.lightness) { mutableFloatStateOf(printer.lightness.toFloat()) }
+    val label = lightnessLabel(value.roundToInt())
+    Row {
+        Text("Gray level", Modifier.weight(1f))
+        Muted(label)
+    }
+    Slider(
+        value, { value = it }, Modifier.semantics {
+            contentDescription = "Gray level"
+            stateDescription = label
+        },
+        valueRange = -Halftoner.MAX_LIGHTNESS.toFloat()..Halftoner.MAX_LIGHTNESS.toFloat(), steps = 2 * Halftoner.MAX_LIGHTNESS - 1,
+        onValueChangeFinished = { model.setLightness(printer, value.roundToInt()) },
+    )
+    Muted("If photos and grays come out too dark, move this to the right. It is saved for this printer.")
+}
+
+fun lightnessLabel(value: Int) = when {
+    value > 0 -> "Lighter by $value"
+    value < 0 -> "Darker by ${-value}"
+    else -> "Normal"
 }
 
 @Composable

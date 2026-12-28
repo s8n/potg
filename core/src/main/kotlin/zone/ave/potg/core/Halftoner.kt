@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package zone.ave.potg.core
 
+import kotlin.math.pow
+import kotlin.math.roundToInt
+
 /**
  * Turns gray rows (0 black, 255 white) into 1-bit rows (1 black, most significant bit first).
- * Pure black and white are always kept exactly, so text edges stay sharp and blank rows stay blank.
+ * Pure black and white are always kept exactly, so text stays solid and blank rows stay blank.
+ * Grays are made lighter first, by more for a higher [lightness], as toner spreads around every dot.
  */
-class Halftoner(private val width: Int, private val mode: Halftone) {
+class Halftoner(private val width: Int, private val mode: Halftone, lightness: Int = 0) {
+    private val tones = tones(mode, lightness)
     private var error = IntArray(width + 2)
     private var nextError = IntArray(width + 2)
 
@@ -23,7 +28,7 @@ class Halftoner(private val width: Int, private val mode: Halftone) {
         val step = if (y % 2 == 0) 1 else -1
         var x = if (step == 1) 0 else width - 1
         repeat(width) {
-            val g = gray[x].toInt() and 255
+            val g = tones[gray[x].toInt() and 255]
             if (g == 0) {
                 set(bits, x)
             } else if (g != 255) {
@@ -46,7 +51,7 @@ class Halftoner(private val width: Int, private val mode: Halftone) {
     private fun dots(gray: ByteArray, bits: ByteArray, y: Int) {
         val thresholds = SCREEN[y and 7]
         for (x in 0 until width) {
-            if ((gray[x].toInt() and 255) < thresholds[x and 7]) set(bits, x)
+            if (tones[gray[x].toInt() and 255] < thresholds[x and 7]) set(bits, x)
         }
     }
 
@@ -54,9 +59,24 @@ class Halftoner(private val width: Int, private val mode: Halftone) {
         bits[x shr 3] = (bits[x shr 3].toInt() or (0x80 shr (x and 7))).toByte()
     }
 
-    private companion object {
+    companion object {
+        /** How far the lightness can be changed either way. */
+        const val MAX_LIGHTNESS = 4
+
+        /**
+         * If toner makes every dot [growth] times as large and dots fall anywhere, the share of paper that stays
+         * white is what was left white to the power of [growth]. This sends fewer dots to make up for that.
+         * The values are estimates; tiny scattered dots grow by more than clustered ones.
+         */
+        internal fun tones(mode: Halftone, lightness: Int): IntArray {
+            val growth = (if (mode == Halftone.DIFFUSION) 1.8 else 1.35) * 1.3.pow(lightness)
+            return IntArray(256) { g ->
+                if (g == 0 || g == 255) g else (255 * (g / 255.0).pow(1 / growth)).roundToInt().coerceIn(1, 254)
+            }
+        }
+
         /** An 8x8 clustered-dot screen at 45 degrees, scaled so that 0 is always black and 255 never is. */
-        val SCREEN: Array<IntArray> = arrayOf(
+        private val SCREEN: Array<IntArray> = arrayOf(
             intArrayOf(24, 10, 12, 26, 35, 47, 49, 37),
             intArrayOf(8, 0, 2, 14, 45, 59, 61, 51),
             intArrayOf(22, 6, 4, 16, 43, 57, 63, 53),

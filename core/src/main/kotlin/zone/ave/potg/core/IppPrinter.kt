@@ -2,6 +2,7 @@
 package zone.ave.potg.core
 
 import java.io.IOException
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** Prints one job to an IPP printer and waits until the printer says how it went. */
@@ -22,6 +23,9 @@ class IppPrinter(private val client: IppClient) {
         val options = if (requested.duplex.ipp in sides) requested else requested.copy(duplex = Duplex.NONE)
         val (encoder, format) = encoderFor(printer, options)
 
+        if (!takes(options.paper, printer.strings("media-supported"))) {
+            throw IOException("The printer does not take ${options.paper.label} paper")
+        }
         val mediaSource = options.tray.takeIf { it != Tray.AUTO }?.let {
             choose("tray \"${it.label}\"", it.ipp, printer.strings("media-source-supported"))
         }
@@ -84,6 +88,23 @@ class IppPrinter(private val client: IppClient) {
         waitFor(id, cancelled, onStatus, pollMillis)
     }
 
+    /**
+     * Whether a paper size is among the names in media-supported, which end in the size, such as
+     * iso_a4_210x297mm. Some printers take any size up to the one in custom_max. Older names say nothing.
+     */
+    private fun takes(paper: Paper, names: List<String>): Boolean {
+        val width = paper.widthPt / 72 * 25.4
+        val height = paper.heightPt / 72 * 25.4
+        val sizes = names.mapNotNull { name ->
+            val (w, h, unit) = SIZE.find(name)?.destructured ?: return@mapNotNull null
+            val scale = if (unit == "in") 25.4 else 1.0
+            Triple(name, w.toDouble() * scale, h.toDouble() * scale)
+        }
+        return sizes.isEmpty() || sizes.any { (name, w, h) ->
+            if (name.startsWith("custom_max")) width <= w + 2 && height <= h + 2 else abs(width - w) < 2 && abs(height - h) < 2
+        }
+    }
+
     /** Printing on the wrong paper is worse than not printing, so an unknown tray or type is an error. */
     private fun choose(what: String, names: List<String>, supported: List<String>) =
         names.firstOrNull { it in supported } ?: throw IOException("The printer has no $what")
@@ -132,7 +153,8 @@ class IppPrinter(private val client: IppClient) {
             // Some printers forget a job as soon as it is done.
             if (!job.ok) return
             when (job.int("job-state")) {
-                7 -> throw PrintCancelled()
+                7 -> throw if (cancelled()) PrintCancelled() else
+                    IOException("The job was canceled at the printer" + reasons(job.strings("job-state-reasons").filter { it !in CANCEL_REASONS }))
                 8 -> throw IOException("The printer aborted the job" + reasons(job.strings("job-state-reasons")))
                 9, null -> return
             }
@@ -151,4 +173,11 @@ class IppPrinter(private val client: IppClient) {
             .let { if (it.isEmpty()) "" else ": $it" }
 
     private fun hex(status: Int) = "0x%04x".format(status)
+
+    private companion object {
+        val SIZE = Regex("""_(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(mm|in)$""")
+
+        /** These only repeat that the job was canceled. */
+        val CANCEL_REASONS = setOf("job-canceled-by-user", "job-canceled-by-operator", "job-canceled-at-device", "processing-to-stop-point")
+    }
 }

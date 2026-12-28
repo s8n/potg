@@ -189,6 +189,13 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setLightness(printer: Printer, value: Int) {
+        viewModelScope.launch(Dispatchers.IO) {
+            Printers.setLightness(app, printer.key, value)
+            loadPrinters()
+        }
+    }
+
     fun addNearby(printer: NetworkPrinter) {
         viewModelScope.launch(Dispatchers.IO) {
             // More may be known about it than when the button was drawn.
@@ -330,7 +337,10 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
             "Size" to "%.0f × %.0f mm".format(paper.widthPt / 72 * 25.4, paper.heightPt / 72 * 25.4),
             "" to "%.2f × %.2f in".format(paper.widthPt / 72, paper.heightPt / 72),
             "Resolution" to "${options.dpi} dpi, if supported",
-            "Grays" to options.halftone.label,
+            "Grays" to options.halftone.label + when {
+                printer?.makesDots != true || printer.lightness == 0 -> ""
+                else -> ", " + lightnessLabel(printer.lightness).lowercase()
+            },
         )
         val about = listOf(
             "Name" to (printer?.name ?: "File"),

@@ -48,14 +48,17 @@ object UsbPrinters {
         if (ports.isEmpty()) return null
         val key = key(device)
         val id = Printers.prefs(context).getString("id/$key", null)?.let(DeviceId::parse)
-        val model = id?.model ?: device.productName ?: "USB printer $key"
-        val make = id?.make ?: device.manufacturerName
+        // Android's print dialog crashes the app if a name is empty.
+        val model = listOf(id?.model, device.productName).firstOrNull { !it.isNullOrBlank() } ?: "USB printer $key"
+        val make = listOf(id?.make, device.manufacturerName).firstOrNull { !it.isNullOrBlank() }
         val name = if (make == null || model.startsWith(make, ignoreCase = true)) model else "$make $model"
         val hasRaw = ports.any { !it.ipp }
         val hasIpp = ports.any { it.ipp }
+        val chosen = Printers.chosenDriver(context, key)
+        val candidates = Catalog.drivers(context).candidates(id, hasRaw, hasIpp)
         return Printer(
             key, name, Link.Usb(device), usb.hasPermission(device), id, hasRaw, hasIpp,
-            Printers.chosenDriver(context, key), Catalog.drivers(context).candidates(id, hasRaw, hasIpp),
+            chosen, candidates, Printers.lightness(context, key), Catalog.drivers(context).makesDots(chosen ?: candidates.firstOrNull()),
         )
     }
 

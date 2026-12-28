@@ -11,6 +11,7 @@ import zone.ave.potg.core.DeviceId
 import zone.ave.potg.core.Driver
 import zone.ave.potg.core.DriverChoice
 import zone.ave.potg.core.Drivers
+import zone.ave.potg.core.PrintOptions
 import zone.ave.potg.core.Program
 
 /** How to reach a printer. */
@@ -32,6 +33,9 @@ data class Printer(
     val hasIpp: Boolean,
     val chosen: DriverChoice?,
     val candidates: List<DriverChoice>,
+    /** See [PrintOptions.lightness]. Printers differ in how much their toner spreads, so each has its own. */
+    val lightness: Int,
+    val makesDots: Boolean,
 ) {
     val driver get() = chosen ?: candidates.firstOrNull()
 
@@ -45,7 +49,7 @@ data class Printer(
     val simpleDrivers
         get() = Driver.entries.filter {
             when (it) {
-                Driver.FOO2ZJS, Driver.GUTENPRINT -> false
+                in Drivers.WITH_MODELS -> false
                 Driver.IPP -> hasIpp
                 else -> hasRaw
             }
@@ -63,7 +67,11 @@ object Catalog {
     private fun asset(context: Context, name: String) = context.assets.open(name).bufferedReader().use { it.readText() }
 
     fun program(context: Context, name: String): Program {
-        val environment = if (name == "gutenprint_filter") mapOf("STP_DATA_PATH" to gutenprintData(context).path) else emptyMap()
+        val environment = buildMap {
+            // foo2zjs keeps pages in temporary files, and older Android versions have no usable default for this.
+            put("TMPDIR", context.cacheDir.path)
+            if (name == "gutenprint_filter") put("STP_DATA_PATH", gutenprintData(context).path)
+        }
         return Program("${context.applicationInfo.nativeLibraryDir}/lib$name.so", environment)
     }
 
@@ -102,6 +110,9 @@ object Printers {
 
     fun chosenDriver(context: Context, key: String) =
         Catalog.drivers(context).restore(prefs(context).getString("driver/$key", null))
+
+    fun lightness(context: Context, key: String) = prefs(context).getInt("lightness/$key", 0)
+    fun setLightness(context: Context, key: String, value: Int) = prefs(context).edit { putInt("lightness/$key", value) }
 
     fun setDriver(context: Context, key: String, driver: DriverChoice?) = prefs(context).edit {
         if (driver == null) remove("driver/$key") else putString("driver/$key", driver.key)

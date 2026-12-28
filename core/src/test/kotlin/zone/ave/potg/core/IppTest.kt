@@ -112,6 +112,37 @@ class IppTest {
     }
 
     @Test
+    fun `a job canceled at the printer is a failure`() {
+        val error = assertThrows(IOException::class.java) { run(http(printerReply()), http(job(3)), http(job(7))) }
+        assertFalse(error is PrintCancelled)
+        assertEquals("The job was canceled at the printer: document format", error.message)
+    }
+
+    @Test
+    fun `refuses paper the printer does not take`() {
+        fun printer(vararg media: String) =
+            http(Reply(0).text(0x49, "document-format-supported", "image/urf").text(0x44, "media-supported", *media).bytes())
+        val error = assertThrows(IOException::class.java) { run(printer("iso_a4_210x297mm", "custom_min_76x127mm")) }
+        assertEquals("The printer does not take A6 paper", error.message)
+        for (media in listOf("iso_a6_105x148mm", "custom_a6_4.13x5.83in", "custom_max_215.9x355.6mm", "iso-a4")) {
+            run(printer("na_letter_8.5x11in".takeIf { media != "iso-a4" } ?: media, media), http(job(9)), http(job(9)))
+        }
+    }
+
+    @Test(timeout = 20_000)
+    fun `gives up on endless replies`() {
+        for (nonsense in listOf("\r\n", "HTTP/1.1 100 Continue\r\n\r\n")) {
+            var at = 0
+            val endless = object : java.io.InputStream() {
+                override fun read() = nonsense[at++ % nonsense.length].code
+            }
+            val client = IppClient(endless, ByteArrayOutputStream(), replyMillis = 200)
+            val error = assertThrows(IOException::class.java) { client.request(IppClient.GET_PRINTER_ATTRIBUTES) }
+            assertEquals("The printer's reply takes too long", error.message)
+        }
+    }
+
+    @Test
     fun `cancelling finishes the request and cancels the job`() {
         var polls = 0
         assertThrows(PrintCancelled::class.java) {
