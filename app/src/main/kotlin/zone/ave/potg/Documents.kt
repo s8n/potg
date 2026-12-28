@@ -36,6 +36,9 @@ interface Document : AutoCloseable {
 
     /** Draws a page; [matrix] maps points on the page to pixels in [bitmap]. */
     fun draw(page: Int, bitmap: Bitmap, matrix: Matrix)
+
+    /** Frees what can be loaded again. The document can still be used. */
+    fun release() = Unit
 }
 
 class PdfDocument(file: File) : Document {
@@ -62,21 +65,38 @@ class PdfDocument(file: File) : Document {
     override fun draw(page: Int, bitmap: Bitmap, matrix: Matrix) =
         page(page).render(bitmap, null, matrix, PdfRenderer.Page.RENDER_MODE_FOR_PRINT)
 
-    override fun close() {
+    override fun release() {
         open?.second?.close()
+        open = null
+    }
+
+    override fun close() {
+        release()
         renderer.close()
     }
 }
 
 class ImageDocument(private val file: File) : Document {
-    private val bitmap by lazy {
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
-            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val longest = max(info.size.width, info.size.height)
-            if (longest > MAX_SIDE) {
-                val scale = MAX_SIDE.toFloat() / longest
-                decoder.setTargetSize(max(1, (info.size.width * scale).toInt()), max(1, (info.size.height * scale).toInt()))
-            }
+    private var decoded: Bitmap? = null
+    private val bitmap get() = decoded ?: decode().also { decoded = it }
+
+    init {
+        // Only looks at the start of the file, to find out now rather than while printing if this is no picture.
+        try {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { _, _, _ -> throw Known }
+        } catch (_: Known) {
+            // It is one.
+        } catch (e: IOException) {
+            throw IOException("This is not a PDF, or a picture that Android can read", e)
+        }
+    }
+
+    private fun decode() = ImageDecoder.decodeBitmap(ImageDecoder.createSource(file)) { decoder, info, _ ->
+        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        val longest = max(info.size.width, info.size.height)
+        if (longest > MAX_SIDE) {
+            val scale = MAX_SIDE.toFloat() / longest
+            decoder.setTargetSize(max(1, (info.size.width * scale).toInt()), max(1, (info.size.height * scale).toInt()))
         }
     }
 
@@ -86,21 +106,38 @@ class ImageDocument(private val file: File) : Document {
     override fun draw(page: Int, bitmap: Bitmap, matrix: Matrix) =
         Canvas(bitmap).drawBitmap(this.bitmap, matrix, Paint(Paint.FILTER_BITMAP_FLAG))
 
-    override fun close() = bitmap.recycle()
+    override fun release() {
+        decoded?.recycle()
+        decoded = null
+    }
+
+    override fun close() = release()
+
+    private object Known : RuntimeException() {
+        private fun readResolve(): Any = Known
+    }
 
     private companion object {
         const val MAX_SIDE = 5000
     }
 }
 
-/** Several documents printed as one. */
+/** Several documents printed as one. Only one is kept in memory, since a photo can take 100 MB. */
 class Documents(private val parts: List<Document>) : Document {
     private val pages = parts.flatMap { part -> (0 until part.pageCount).map { part to it } }
     override val pageCount = pages.size
-    override fun size(page: Int) = pages[page].let { (part, p) -> part.size(p) }
+    private var last: Document? = null
+
+    private fun page(page: Int) = pages[page].also { (part, _) ->
+        if (part !== last) last?.release()
+        last = part
+    }
+
+    override fun size(page: Int) = page(page).let { (part, p) -> part.size(p) }
     override fun needsMargin(page: Int) = pages[page].let { (part, p) -> part.needsMargin(p) }
-    override fun draw(page: Int, bitmap: Bitmap, matrix: Matrix) = pages[page].let { (part, p) -> part.draw(p, bitmap, matrix) }
-    override fun close() = parts.forEach { it.close() }
+    override fun draw(page: Int, bitmap: Bitmap, matrix: Matrix) = page(page).let { (part, p) -> part.draw(p, bitmap, matrix) }
+    override fun release() = parts.forEach { it.release() }
+    override fun close() = parts.forEach { runCatching { it.close() } }
 }
 
 object Layout {
@@ -196,7 +233,13 @@ class ImportedFiles(val name: String, private val files: List<File>, private val
     fun open(): Document {
         val opened = mutableListOf<Document>()
         try {
-            files.forEachIndexed { i, file -> opened += if (pdf[i]) PdfDocument(file) else ImageDocument(file) }
+            files.forEachIndexed { i, file ->
+                opened += try {
+                    if (pdf[i]) PdfDocument(file) else ImageDocument(file)
+                } catch (e: IOException) {
+                    throw if (files.size == 1) e else IOException("File ${i + 1} of ${files.size}: ${e.message}", e)
+                }
+            }
         } catch (e: Throwable) {
             opened.forEach { it.close() }
             throw e
