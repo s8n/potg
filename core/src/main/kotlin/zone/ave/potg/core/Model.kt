@@ -115,8 +115,16 @@ enum class SheetBack {
     }
 }
 
+/** What [parsePageRange] takes for every other page. */
+const val ODD_PAGES = "odd"
+const val EVEN_PAGES = "even"
+
 /** Parses "1-3, 5, 8-" into zero-based page numbers. Blank means all pages. Returns null if invalid. */
 fun parsePageRange(text: String, pageCount: Int): List<Int>? {
+    when (text.trim().lowercase()) {
+        ODD_PAGES -> return (0 until pageCount step 2).toList()
+        EVEN_PAGES -> return (1 until pageCount step 2).toList().ifEmpty { null }
+    }
     if (text.isBlank()) return (0 until pageCount).toList()
     val pages = mutableListOf<Int>()
     for (part in text.split(',')) {

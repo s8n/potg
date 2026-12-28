@@ -90,6 +90,9 @@ class ModelTest {
 
     @Test
     fun `parses page ranges`() {
+        assertEquals(listOf(0, 2, 4), parsePageRange("odd", 5))
+        assertEquals(listOf(1, 3), parsePageRange("even", 5))
+        assertNull(parsePageRange("even", 1))
         assertEquals(listOf(0, 1, 2), parsePageRange("", 3))
         assertEquals(listOf(0, 1, 4, 7, 8, 9), parsePageRange("1-2, 5, 8-", 10))
         for (bad in listOf("0", "4", "3-1", "x", "1-2-3", "1,", "-2")) assertNull(bad, parsePageRange(bad, 3))

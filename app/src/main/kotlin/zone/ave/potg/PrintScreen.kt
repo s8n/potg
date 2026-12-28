@@ -22,53 +22,72 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import zone.ave.potg.core.Driver
 import zone.ave.potg.core.Duplex
+import zone.ave.potg.core.EVEN_PAGES
 import zone.ave.potg.core.Halftone
 import zone.ave.potg.core.MediaType
+import zone.ave.potg.core.ODD_PAGES
 import zone.ave.potg.core.Paper
 import zone.ave.potg.core.Tray
+import zone.ave.potg.core.parsePageRange
+
+/** What is open on top of the print screen. */
+enum class Panel { PAGES, SETTINGS }
 
 @Composable
 fun PrintScreen(
     state: UiState,
     model: MainViewModel,
-    panel: Boolean,
-    onPanel: (Boolean) -> Unit,
+    panel: Panel?,
+    onPanel: (Panel?) -> Unit,
     onOpen: () -> Unit,
     onPrinters: () -> Unit,
     onSettings: () -> Unit,
@@ -82,8 +101,9 @@ fun PrintScreen(
     val controls = @Composable { modifier: Modifier ->
         Column(modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp), Arrangement.spacedBy(10.dp)) {
             if (hasDocument) {
+                if (state.pageCount > 1) Pages(state) { onPanel(Panel.PAGES) }
                 Copies(state.options.copies) { model.setOptions(state.options.copy(copies = it)) }
-                SettingsSummary(state) { onPanel(true) }
+                SettingsSummary(state) { onPanel(Panel.SETTINGS) }
             }
             PrintButton(state, onOpen, onPrinters, onSetUp, onPrint)
         }
@@ -112,7 +132,11 @@ fun PrintScreen(
             }
         }
     }
-    if (panel) SettingsSheet(state, model) { onPanel(false) }
+    when (panel) {
+        Panel.PAGES -> if (hasDocument) PagesDialog(state, model) { onPanel(null) }
+        Panel.SETTINGS -> SettingsSheet(state, model) { onPanel(null) }
+        null -> Unit
+    }
 }
 
 @Composable
@@ -237,6 +261,25 @@ private fun DocumentPreview(state: UiState, model: MainViewModel, onOpen: () -> 
 }
 
 @Composable
+private fun Pages(state: UiState, onClick: () -> Unit) = Row(
+    Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = "Choose pages", onClick = onClick).heightIn(min = 48.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text("Pages")
+    val chosen = when (state.range) {
+        "" -> "All ${state.pageCount}"
+        ODD_PAGES -> "Odd pages"
+        EVEN_PAGES -> "Even pages"
+        else -> state.range
+    }
+    Text(
+        chosen, Modifier.weight(1f).padding(start = 16.dp, end = 8.dp),
+        style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
+    Icon(Icons.Next, null, Modifier.size(20.dp))
+}
+
+@Composable
 private fun Copies(copies: Int, onChange: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Text("Copies", Modifier.weight(1f))
     val shape = RoundedCornerShape(14.dp)
@@ -252,13 +295,8 @@ private fun SettingsSummary(state: UiState, onClick: () -> Unit) = Row(
 ) {
     val o = state.options
     Column(Modifier.weight(1f)) {
-        val pages = when {
-            state.range.isNotBlank() -> "Pages ${state.range}"
-            state.pageCount > 1 -> "All ${state.pageCount} pages"
-            else -> null
-        }
         val sides = if (o.duplex == Duplex.NONE) "one-sided" else "two-sided"
-        Text(listOfNotNull(pages, o.paper.label, sides, "${o.dpi} dpi").joinToString(", "))
+        Text("${o.paper.label}, $sides, ${o.dpi} dpi")
         val tray = if (o.tray == Tray.AUTO) "Automatic tray" else o.tray.label
         val type = if (o.mediaType == MediaType.PLAIN) "plain paper" else o.mediaType.label.lowercase()
         val saving = "saving toner or ink".takeIf { o.tonerSave && state.driver in SAVES_TONER }
@@ -282,10 +320,6 @@ private fun SettingsSheet(state: UiState, model: MainViewModel, onClosed: () -> 
         Column(Modifier.padding(horizontal = 20.dp)) {
             Text("Print settings", Modifier.padding(bottom = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-                if (state.pageCount > 1) {
-                    PageRange(state, model)
-                    Line()
-                }
                 Choice("Two-sided", o.duplex.label, Duplex.entries, { it.label }) { model.setOptions(o.copy(duplex = it)) }
                 Line()
                 Choice("Paper", o.paper.label, Paper.entries, { it.label }) { model.setOptions(o.copy(paper = it)) }
@@ -321,27 +355,69 @@ private fun SettingsSheet(state: UiState, model: MainViewModel, onClosed: () -> 
     }
 }
 
+private enum class PageChoice { ALL, THIS, ODD, EVEN, RANGE }
+
 @Composable
-private fun PageRange(state: UiState, model: MainViewModel) = Column {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text("Pages", Modifier.padding(end = 16.dp))
-        val style = MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.End, color = MaterialTheme.colorScheme.primary)
-        BasicTextField(
-            state.range, model::setRange, Modifier.weight(1f).semantics { contentDescription = "Pages to print" },
-            textStyle = style, singleLine = true, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        ) { field ->
-            Box(Modifier.padding(vertical = 14.dp), Alignment.CenterEnd) {
-                if (state.range.isEmpty()) Text("All ${state.pageCount}, or type 1-2, 5", style = style.copy(color = MaterialTheme.colorScheme.onSurfaceVariant))
-                field()
+private fun PagesDialog(state: UiState, model: MainViewModel, onClosed: () -> Unit) {
+    var choice by rememberSaveable { mutableStateOf(
+        when (state.range) {
+            "" -> PageChoice.ALL
+            ODD_PAGES -> PageChoice.ODD
+            EVEN_PAGES -> PageChoice.EVEN
+            else -> PageChoice.RANGE
+        },
+    ) }
+    var range by rememberSaveable { mutableStateOf(if (choice == PageChoice.RANGE) state.range else "") }
+    val focus = remember { FocusRequester() }
+    val valid = range.isNotBlank() && parsePageRange(range, state.pageCount) != null
+    val done = {
+        model.setRange(when (choice) {
+            PageChoice.ALL -> ""
+            PageChoice.THIS -> "${state.previewPage + 1}"
+            PageChoice.ODD -> ODD_PAGES
+            PageChoice.EVEN -> EVEN_PAGES
+            PageChoice.RANGE -> range.trim()
+        })
+        onClosed()
+    }
+
+    @Composable
+    fun Option(option: PageChoice, label: String) = Row(
+        Modifier.fillMaxWidth().selectable(choice == option, role = Role.RadioButton) { choice = option }.heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(choice == option, null)
+        Text(label, Modifier.padding(start = 14.dp))
+    }
+
+    AlertDialog(
+        onClosed,
+        title = { Text("Pages to print", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup()) {
+                Option(PageChoice.ALL, "All ${state.pageCount} pages")
+                Option(PageChoice.THIS, "Only page ${state.previewPage + 1}, shown now")
+                Option(PageChoice.ODD, "Odd pages")
+                Option(PageChoice.EVEN, "Even pages")
+                Option(PageChoice.RANGE, "Some pages")
+                if (choice == PageChoice.RANGE) {
+                    val wrong = range.isNotBlank() && !valid
+                    OutlinedTextField(
+                        range, { range = it }, Modifier.fillMaxWidth().padding(top = 4.dp).focusRequester(focus),
+                        label = { Text("Pages") }, singleLine = true, isError = wrong, shape = RoundedCornerShape(14.dp),
+                        supportingText = {
+                            Text(if (wrong) "Use pages from 1 to ${state.pageCount}, such as 1-2" else "For example 1-2, or 1, ${state.pageCount}")
+                        },
+                        keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { if (valid) done() }),
+                    )
+                    LaunchedEffect(Unit) { focus.requestFocus() }
+                }
             }
-        }
-    }
-    if (state.pages == null) {
-        Text(
-            "Write pages from 1 to ${state.pageCount}, such as 1-2, ${state.pageCount}.", Modifier.padding(bottom = 10.dp),
-            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
-        )
-    }
+        },
+        confirmButton = { TextButton(done, enabled = choice != PageChoice.RANGE || valid) { Text("OK") } },
+        dismissButton = { TextButton(onClosed) { Text("Cancel") } },
+    )
 }
 
 private val Duplex.label

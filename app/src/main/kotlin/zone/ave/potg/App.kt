@@ -35,8 +35,7 @@ fun App(model: MainViewModel) {
     var about by rememberSaveable { mutableStateOf<String?>(null) }
     /** The entry that [Place.LICENSE] shows. */
     var license by rememberSaveable { mutableStateOf(0) }
-    /** Whether the print settings are open on top of [Place.PRINT]. */
-    var panel by rememberSaveable { mutableStateOf(false) }
+    var panel by rememberSaveable { mutableStateOf<Panel?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { model.open(it) }
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -70,7 +69,7 @@ fun App(model: MainViewModel) {
     LaunchedEffect(state.opening) {
         if (!state.opening) return@LaunchedEffect
         place = Place.PRINT
-        panel = false
+        panel = null
         if (job?.result != null) PrintJobs.dismiss()
         model.clearOpening()
     }
