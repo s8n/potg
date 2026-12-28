@@ -1,124 +1,68 @@
 # PrintOnTheGo
 
-PrintOnTheGo, or potg for short, is an Android app that prints PDFs and images to USB and network printers. Everything happens on the phone: potg turns pages into the printer's own language and sends them over the cable or your own network. It has no ads or tracking, and it never uses a server.
+PrintOnTheGo (`potg`) is an Android app for printing PDFs and images directly to USB and network printers. Everything runs on the phone with no cloud server, ads, or tracking.
 
-You can open files in the app or share them to it. potg also appears in Android's own print dialog, so other apps can print through it.
+Requires Android 9 or later. USB printing requires USB host (OTG) support, and most phones will need a USB-C to USB-A adapter.
 
-You need Android 9 or later. USB printing also needs a phone or tablet that can act as a USB host (OTG).
+> **Early release.** Real-hardware testing so far has been limited to one USB printer; the other drivers and network printing have only been tested in software. Bug reports and test results from other printers are welcome.
 
-## Status
+## Using the app
 
-This is an early version. **It has been tried on one real printer**, a Brother MFC-L2800DW over USB. Its test page came out with the right layout and text, but grays were much too dark. Version 0.7.0 makes grays lighter to correct this, which has not been tried on paper yet. All other drivers and network printing have been checked with other software only; see [Testing](#testing).
+You can open PDFs and images directly in the app, share them from another app, or print from any app through Android's system print dialog.
 
-## Printers
+In the app, you can configure:
 
-potg asks the printer which languages it understands and picks a driver. You can also choose one by hand.
+- **Pages:** all, current page, odd/even, or a range such as `1-2, 5`
+- **Copies:** 1–99
+- **Paper & layout:** A4, A5, A6, B5, Letter, Legal, Executive, DL and C5 envelopes; fit to paper; one-sided or two-sided (long or short edge)
+- **Quality:** 300 or 600 dpi, color (on drivers that support it), and toner/ink saving (where supported)
+- **Tray & paper type:** when supported by the driver (jobs sent through Android's print dialog always use the automatic tray and plain paper)
+
+### Grays and toner spread
+
+Laser toner spreads slightly around each dot, which can make grays print darker than intended. For drivers where potg handles halftoning itself (HBP, PCL 5, foo2zjs, CAPT, and HP lasers), you can switch between **Fine detail** and **Smooth dots** and adjust the **Gray level** slider in print settings or on the printer's setup page. The setting is saved per printer, applies to the test page, and leaves solid black text unchanged.
+
+## Supported printers
+
+potg queries each printer for supported languages and picks a driver automatically. You can override the choice from the printer's page.
 
 | Driver | Printers | Notes |
 |---|---|---|
-| Brother laser (HBP) | Brother mono lasers that report `HBP` or `XL2HB` | Ported from [brlaser](https://github.com/Owl-Maintain/brlaser) |
-| IPP | Most printers with AirPrint or Mopria, over the network or IPP over USB | Color or mono, using Apple raster or PWG raster |
-| Epson ESC/P-R | About 580 newer Epson inkjets | Color or mono. Ported from Epson's Linux driver |
-| HPLIP | About 740 HP inkjets and lasers | Color or mono. Uses the open source part of [HPLIP](https://developers.hp.com/hp-linux-imaging-and-printing) |
-| Canon CAPT | Canon LBP2900, 3000, 3010, 3018, 3050, 3100, 3108, 3150, 6000 and 6018 | Mono, over USB only. Ported from [captdriver](https://github.com/mounaiban/captdriver) |
-| [Gutenprint](https://gimp-print.sourceforge.io/) | About 3,400 models, among them many Epson and Canon inkjets and PCL lasers | Color or mono |
-| [foo2zjs](https://github.com/OpenPrinting/foo2zjs) | About 90 lasers from HP, Samsung, Konica Minolta, Xerox, Dell, Oki, Lexmark and others that rely on the computer to draw the page | Mono only, also on color printers |
+| Brother laser (HBP) | Brother mono lasers reporting `HBP` or `XL2HB` | Ported from [brlaser](https://github.com/Owl-Maintain/brlaser) |
+| IPP | Most AirPrint/Mopria printers (network or IPP over USB) | Color or mono; Apple raster or PWG raster |
+| Epson ESC/P-R | ~580 newer Epson inkjets | Color or mono; ported from Epson's Linux driver |
+| HPLIP | ~740 HP inkjets and lasers | Color or mono; open-source part of [HPLIP](https://developers.hp.com/hp-linux-imaging-and-printing) |
+| Canon CAPT | Canon LBP2900, 3000, 3010, 3018, 3050, 3100, 3108, 3150, 6000, 6018 | Mono, USB only; ported from [captdriver](https://github.com/mounaiban/captdriver) |
+| [Gutenprint](https://gimp-print.sourceforge.io/) | ~3,400 models (many Epson/Canon inkjets and PCL lasers) | Color or mono |
+| [foo2zjs](https://github.com/OpenPrinting/foo2zjs) | ~90 host-based lasers (HP, Samsung, Konica Minolta, Xerox, Dell, Oki, Lexmark, etc.) | Mono only, including color models |
 | PCL 5 | Many office lasers | Mono |
 | PostScript | Many office lasers | Color or mono |
-| AirPrint raster (URF) | Printers that accept URF without IPP | Color or mono |
-
-The Brother MFC-L2800DW uses the HBP driver over USB.
-
-Tray and paper type can be chosen in the app, as far as the driver supports them. Jobs from Android's print dialog always use the automatic tray and plain paper.
-
-### Grays
-
-Laser toner spreads a little around every dot, so grays come out darker than they should. Where potg makes the dots itself (HBP, PCL 5, foo2zjs, CAPT and HP lasers), it sends lighter grays to make up for that. How much toner spreads depends on the printer, so there is a **Gray level** slider in the print settings and on the printer's own page. It is saved per printer, and the test page uses it too. Text and other solid black do not change.
+| AirPrint raster (URF) | Printers accepting URF without IPP | Color or mono |
 
 ### Network printers
 
-potg finds printers that announce themselves with mDNS (Bonjour), and you can also enter an address such as `192.168.1.20`, `ipps://printer.local/ipp/print` or `socket://192.168.1.20:9100`. It prints with IPP or by sending raw data, usually to port 9100.
+Printers advertising via mDNS (Bonjour) show up automatically under **Printers**. You can also add one by address, such as `192.168.1.20`, `ipps://printer.local/ipp/print`, or `socket://192.168.1.20:9100`. potg prints over IPP or raw TCP (usually port 9100).
 
-- Android has no permission for just the local network, so potg needs the internet permission. It refuses to connect to addresses that are not private, link-local or in the range used by Tailscale.
-- Printers sign their own certificates. potg remembers the first one it sees for a printer and refuses to print if it changes.
-- Raw printing and plain IPP are not encrypted.
+A few notes on permissions and security:
 
-### Printers that do not work
+- Android does not have a local-network-only permission, so potg requests internet permission. It refuses connections outside private, link-local, and Tailscale address ranges.
+- For IPPS, potg pins a printer's self-signed certificate on first connection and refuses to print if it changes later.
+- Raw TCP and plain `ipp://` are unencrypted.
 
-- **Label and receipt printers** are out of scope by design. potg prints pages on sheets of paper, and these printers need other sizes, settings and languages.
-- HP LaserJets that lose their firmware when switched off (1000, 1005, 1018, 1020, P1005 to P1008, P1505) only print after a computer has sent it. HP's firmware may not be redistributed, and potg does not send it.
-- HP printers that need HP's closed plugin on Linux only work if they also understand another language, such as AirPrint or PCL.
-- [SpliX](https://github.com/OpenPrinting/splix) cannot be included, because its license is GPL version 2 only. Some Samsung lasers work through foo2zjs instead.
-- Other Canon lasers that only understand CAPT, and printers that only understand PCL XL, are not supported.
+### Unsupported printers
 
-## Building
+- **Label and receipt printers** are out of scope; potg targets sheet-fed page printing.
+- **Firmware-loading HP LaserJets** (1000, 1005, 1018, 1020, P1005–P1008, P1505) require uploading HP's proprietary firmware after power-on, which potg cannot redistribute or send.
+- **HP printers requiring HP's closed plugin** only work if they also speak another supported language (such as AirPrint or PCL).
+- **SpliX-only printers** are not supported because SpliX is GPL-2.0-only. Some Samsung lasers are covered by foo2zjs instead.
+- **Other CAPT-only Canon lasers** and **PCL XL-only printers** are not supported.
 
-You need JDK 17 or later and the Android SDK with NDK 28.2.13676358 and CMake 3.22.1.
+## Development
 
-    ./gradlew :app:assembleDebug
-    ./gradlew :core:test
-
-Debug builds add a "File (debug)" printer, which writes the HBP data it would have sent to `files/output.prn` in the app's private storage. To look at the result, use brlaser's `brdecode`:
-
-    adb exec-out run-as zone.ave.potg cat files/output.prn > output.prn
-    brdecode output.prn page
-
-For a signed release, put `storeFile`, `storePassword`, `keyAlias` and `keyPassword` in `keystore.properties` and run `./gradlew :app:assembleRelease`.
-
-### Releases
-
-When a release is published on GitHub, `.github/workflows/release.yml` builds its tag, signs the APK and attaches it to the release. The tag has to be `versionName` from `app/build.gradle.kts`, with or without a `v` in front. The workflow needs three repository secrets:
-
-- `SIGNING_KEYSTORE_BASE64`: the keystore, encoded with `base64 -w0`
-- `SIGNING_KEYSTORE_PASSWORD`: the password of both the keystore and the key
-- `SIGNING_KEY_ALIAS`: the name of the key
-
-## Code
-
-- `core` is plain Kotlin without Android: device ID parsing, driver choice, encoders, the IPP client and network connections.
-- `app` has USB connections (`Usb.kt`), the search for network printers (`Network.kt`), page rendering (`Documents.kt`), the job queue (`PrintJobs.kt`), the Android print service (`PotgPrintService.kt`) and the user interface. `App.kt` switches between the screens, and `MainViewModel.kt` holds their state.
-- `app/src/main/cpp` has Gutenprint 5.3.5, foo2zjs and parts of hpcups from HPLIP 3.25.8. Each driver is built as a separate program that reads pages and writes printer data, so a crash in one only ends the job. Android only installs native files named `lib*.so`, hence their names.
-- `app/src/main/assets` has Gutenprint's data and the lists of models. `tools/foo2zjs-table.py` makes the foo2zjs list from its source tree, `tools/hplip-table.py` makes the HP list from HPLIP's `hpcups.drv.in`, and `tools/escpr-table.py` makes the Epson list from the PPD files of Epson's driver.
-
-To add a printer language, implement `PageEncoder` in `core`, add it to `Driver` and `Drivers.candidates`, and create it in `PrintJobs.rawEncoder`.
-
-## Testing
-
-- The HBP encoder has to write the same bytes as brlaser for a set of test pages.
-- The ESC/P-R encoder writes the same bytes as Epson's own filter for one-sided pages and for two-sided pages that flip on the short edge. This test only runs if `POTG_ESCPR` is the path of that filter.
-- The CAPT driver is tested against a simulated printer, which decompresses the pages and compares them with the input. The simulation follows captdriver's notes, so mistakes in those would not show.
-- URF, PWG raster and PackBits output is decoded again and compared with the input. URF and PWG files have also been read with libcups.
-- The IPP client is tested against scripted replies. It and raw network printing are also tested with local sockets that act like slow or broken printers.
-- Gutenprint, foo2zjs and the HP driver are tested if they have been built for your computer:
-
-      cmake -S app/src/main/cpp -B build/host && cmake --build build/host -j
-      POTG_DRIVERS=$PWD/build/host ./gradlew :core:test
-
-These were checked by hand:
-
-- The test page on a Brother MFC-L2800DW over USB, with version 0.5.0.
-- IPP, with and without encryption, in an emulator against `ippeveprinter` from CUPS.
-- Every Gutenprint model that takes A4 produces output. Only one page, for the Epson Stylus Photo R300, was decoded and looked at.
-- For 21 of the 23 kinds of foo2zjs printers, A4 pages decode to what was sent. The HP LaserJet P1102 family and the Konica Minolta magicolor 2480 MF could not be decoded, so they are unchecked.
-- For every group of HP printers, the HP driver wrote the same bytes as HP's own CUPS filter for A4 pages on plain paper, apart from the names and times in the job header.
-- PostScript output was viewed in Ghostscript.
-
-PCL 5 output and mDNS discovery have not been checked, and the USB code has no automated tests.
+See [DEVELOPMENT.md](DEVELOPMENT.md) for building, testing, architecture, and release instructions.
 
 ## License
 
-GPL-3.0-or-later; see [LICENSE](LICENSE). It includes or builds on:
+GPL-3.0-or-later; see [LICENSE](LICENSE).
 
-- brlaser, copyright 2013 Peter De Wachter, GPL-2.0-or-later (the HBP encoder is a port of it)
-- [captdriver](https://github.com/mounaiban/captdriver), copyright 2013 Alexey Galakhov and others, GPL-3.0-or-later (the CAPT driver is a port of it)
-- Epson Inkjet Printer Driver (ESC/P-R), copyright Seiko Epson Corporation, GPL-2.0-or-later (the ESC/P-R encoder is a port of it)
-- Gutenprint, GPL-2.0-or-later; see [AUTHORS](app/src/main/cpp/gutenprint/AUTHORS)
-- foo2zjs by Rick Richardson, GPL-2.0-or-later
-- the typeface [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk), under the SIL Open Font License 1.1; see [its license](app/src/main/assets/licenses/OFL-1.1.txt)
-- hpcups from [HPLIP](https://developers.hp.com/hp-linux-imaging-and-printing), copyright HP Co., [BSD license](app/src/main/assets/licenses/HPLIP-BSD.txt); its `ErnieFilter.cpp` is GPL-2.0-or-later
-- JBIG-KIT by Markus Kuhn, GPL-2.0-or-later (part of foo2zjs)
-- Mini-XML by Michael Sweet, LGPL-2.0-or-later (part of Gutenprint)
-- a header from CUPS, copyright Easy Software Products, LGPL-2.0 (part of foo2zjs)
-- AndroidX, Jetpack Compose, Kotlin and other libraries, Apache-2.0
-
-The app shows these notices under Settings > Licenses. If you add something to the APK, add it to the list in `SettingsScreen.kt` too.
+PrintOnTheGo includes or ports code and assets from brlaser, [captdriver](https://github.com/mounaiban/captdriver), Epson's ESC/P-R driver, Gutenprint ([AUTHORS](app/src/main/cpp/gutenprint/AUTHORS)), foo2zjs, [HPLIP](https://developers.hp.com/hp-linux-imaging-and-printing) ([BSD notice](app/src/main/assets/licenses/HPLIP-BSD.txt)), JBIG-KIT, Mini-XML, CUPS, [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) ([OFL 1.1](app/src/main/assets/licenses/OFL-1.1.txt)), and AndroidX/Compose/Kotlin libraries. Full notices are available in the app under **Settings → Licenses**.
