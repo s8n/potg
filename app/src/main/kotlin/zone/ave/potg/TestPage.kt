@@ -25,7 +25,7 @@ import zone.ave.potg.core.Paper
 
 /**
  * A page in the style of the classic CUPS test page. [page] and [printer] are the two halves of the table.
- * With [grays], the current gray settings, it also has a bar for every gray setting there is.
+ * With [grays], the current gray settings, it has a bar for every gray setting there is instead of a single one.
  */
 class TestPage(
     private val paper: Paper,
@@ -67,8 +67,8 @@ class TestPage(
     private val bars = if (grays == null) emptyList() else Halftone.entries.flatMapIndexed { column, mode ->
         (-Halftoner.MAX_LIGHTNESS..Halftoner.MAX_LIGHTNESS).mapIndexed { row, lightness ->
             val left = LEFT + column * (RIGHT - LEFT + BAR_GAP) / 2 + BAR_LABEL
-            val top = 417f + row * 7
-            GraySample(RectF(left, top, left + (RIGHT - LEFT - BAR_GAP) / 2 - BAR_LABEL, top + 6), mode, lightness)
+            val top = 357f + row * BAR_ROW
+            GraySample(RectF(left, top, left + (RIGHT - LEFT - BAR_GAP) / 2 - BAR_LABEL, top + BAR_ROW - 1), mode, lightness)
         }
     }
 
@@ -78,33 +78,62 @@ class TestPage(
     }
 
     private fun bars(canvas: Canvas) {
+        // Without the white step, which would look like a gap here.
+        val steps = 1..10
         for (mode in Halftone.entries) {
-            canvas.drawText(mode.label, bars.first { it.mode == mode }.area.left, 413f, text(8f, bold = true))
+            val area = bars.first { it.mode == mode }.area
+            canvas.drawText(mode.label, area.left, 343f, text(9f, bold = true))
+            for (i in steps) canvas.drawText("${i * 10}%", area.left + (i - 0.5f) * area.width() / 10, 353f, text(6f, Paint.Align.CENTER))
         }
         for (bar in bars) {
             val area = bar.area
             val current = bar.mode to bar.lightness == grays
-            // Without the white step, which would look like a gap here.
             val step = area.width() / 10
-            for (i in 1..10) {
+            for (i in steps) {
                 val gray = 255 - i * 255 / 10
                 canvas.drawRect(area.left + (i - 1) * step, area.top, area.left + i * step, area.bottom, Paint().apply {
                     color = Color.rgb(gray, gray, gray)
                 })
             }
-            canvas.drawText(lightnessLabel(bar.lightness), area.left - 4, area.bottom - 0.8f, text(6f, Paint.Align.RIGHT, bold = current))
+            canvas.drawText(lightnessLabel(bar.lightness), area.left - 4, area.centerY() + 2.2f, text(6.5f, Paint.Align.RIGHT, bold = current))
             if (current) {
                 canvas.drawPath(Path().apply {
-                    moveTo(area.left - BAR_LABEL, area.top)
-                    lineTo(area.left - BAR_LABEL + 5, area.centerY())
-                    lineTo(area.left - BAR_LABEL, area.bottom)
+                    moveTo(area.left - BAR_LABEL, area.centerY() - 3.5f)
+                    lineTo(area.left - BAR_LABEL + 6, area.centerY())
+                    lineTo(area.left - BAR_LABEL, area.centerY() + 3.5f)
                     close()
                 }, Paint(Paint.ANTI_ALIAS_FLAG))
             }
         }
+        // Solid black runs through all bars in one piece, as flaws show better on a larger area.
+        for (column in bars.groupBy { it.mode }.values) {
+            val area = column.first().area
+            canvas.drawRect(area.left + area.width() * 9 / 10, area.top, area.right, column.last().area.bottom, Paint())
+        }
+        val explanation = text(7.5f, Paint.Align.CENTER)
         canvas.drawText(
             "The arrow marks the current setting. Pick the bar with the most even steps, and set its Grays and Gray level in the app.",
-            WIDTH / 2, 490f, text(7.5f, Paint.Align.CENTER),
+            WIDTH / 2, 477f, explanation,
+        )
+        canvas.drawText(
+            "In the bar you pick, the gray steps should all look different, and the solid black should have no stripes or gaps.",
+            WIDTH / 2, 488f, explanation,
+        )
+    }
+
+    /** For printers that turn grays into dots by themselves. */
+    private fun singleBar(canvas: Canvas) {
+        val step = (RIGHT - LEFT) / 11
+        for (i in 0..10) {
+            val gray = 255 - i * 255 / 10
+            val x = LEFT + i * step
+            canvas.drawRect(x, 342f, x + step, 368f, Paint().apply { color = Color.rgb(gray, gray, gray) })
+            canvas.drawText("${i * 10}%", x + step / 2, 378f, text(7f, Paint.Align.CENTER))
+        }
+        canvas.drawRect(LEFT, 342f, RIGHT, 368f, line(0.5f))
+        canvas.drawText(
+            "The gray steps should all look different, and the solid black should have no stripes or gaps.",
+            WIDTH / 2, 394f, text(8.5f, Paint.Align.CENTER),
         )
     }
 
@@ -167,20 +196,7 @@ class TestPage(
             canvas.drawText(label, x, 318f, text(13f, Paint.Align.CENTER))
         }
 
-        val step = (RIGHT - LEFT) / 11
-        for (i in 0..10) {
-            val gray = 255 - i * 255 / 10
-            val x = LEFT + i * step
-            canvas.drawRect(x, 342f, x + step, 368f, Paint().apply { color = Color.rgb(gray, gray, gray) })
-            canvas.drawText("${i * 10}%", x + step / 2, 378f, text(7f, Paint.Align.CENTER))
-        }
-        canvas.drawRect(LEFT, 342f, RIGHT, 368f, line(0.5f))
-        canvas.drawText(
-            "The gray steps should all look different, and the solid black should have no stripes or gaps.",
-            WIDTH / 2, 394f, text(8.5f, Paint.Align.CENTER),
-        )
-
-        if (grays != null) bars(canvas)
+        if (grays == null) singleBar(canvas) else bars(canvas)
         canvas.translate(0f, pushed)
 
         listOf(0.12f, 0.25f, 0.5f, 1f, 2f).forEachIndexed { i, width ->
@@ -271,8 +287,9 @@ class TestPage(
         const val RIGHT = WIDTH - LEFT
         const val TABLE = 534f
 
-        /** The room that the gray bars take, the space for the text before each, and the space between the columns. */
+        /** The extra room that the gray bars take, the height of a row, the space for the text before each bar, and the space between the columns. */
         const val BARS = 78f
+        const val BAR_ROW = 12f
         const val BAR_LABEL = 46f
         const val BAR_GAP = 14f
         const val ROW = 21f
