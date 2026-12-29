@@ -16,13 +16,17 @@ import android.provider.OpenableColumns
 import java.io.File
 import java.io.IOException
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
+import zone.ave.potg.core.DotSample
 import zone.ave.potg.core.Flip
+import zone.ave.potg.core.Halftone
 import zone.ave.potg.core.PageSource
 import zone.ave.potg.core.Paper
 import zone.ave.potg.core.RasterWindow
 import zone.ave.potg.core.Rows
+import zone.ave.potg.core.SampledRows
 
 /** Something with pages that can be drawn at any scale. Not thread safe. */
 interface Document : AutoCloseable {
@@ -37,9 +41,14 @@ interface Document : AutoCloseable {
     /** Draws a page; [matrix] maps points on the page to pixels in [bitmap]. */
     fun draw(page: Int, bitmap: Bitmap, matrix: Matrix)
 
+    /** Parts of a page, in points, that show other gray settings than the job's. Only used if the job is in gray. */
+    fun samples(page: Int): List<GraySample> = emptyList()
+
     /** Frees what can be loaded again. The document can still be used. */
     fun release() = Unit
 }
+
+class GraySample(val area: RectF, val mode: Halftone, val lightness: Int)
 
 class PdfDocument(file: File) : Document {
     private val renderer = try {
@@ -195,7 +204,7 @@ class BitmapSource(private val document: Document, private val paper: Paper, pri
         }
         val pixels = IntArray(window.width)
         var top = -1
-        return Rows { y, row ->
+        val drawn = Rows { y, row ->
             if (top < 0 || y >= top + bandHeight) {
                 top = y
                 bitmap.eraseColor(Color.WHITE)
@@ -216,6 +225,17 @@ class BitmapSource(private val document: Document, private val paper: Paper, pri
                 }
             }
         }
+        if (channels != 1) return drawn
+        val samples = document.samples(page).mapNotNull { sample ->
+            val box = RectF().also { matrix.mapRect(it, sample.area) }
+            // Whole pixels inside the area, as far as the printer reaches.
+            val left = max(0, ceil(box.left).toInt())
+            val upper = max(0, ceil(box.top).toInt())
+            val width = min(window.width, box.right.toInt()) - left
+            val height = min(window.height, box.bottom.toInt()) - upper
+            if (width > 0 && height > 0) DotSample(left, upper, width, height, sample.mode, sample.lightness) else null
+        }
+        return if (samples.isEmpty()) drawn else SampledRows(drawn, samples)
     }
 
     override fun close() {

@@ -28,7 +28,7 @@ In the app, you can configure:
 
 ### Grays and toner spread
 
-Laser toner spreads slightly around each dot, which can make grays print darker than intended. Where potg turns grays into dots itself (HBP, PCL 5, foo2zjs, CAPT, and HP lasers), it lightens them to compensate. For these drivers, print settings let you switch between **Fine detail** and **Smooth dots** and adjust the **Gray level** slider, which is also on the printer's setup page. Brother printers using HBP start at "Lighter by 2", which was chosen on a real MFC-L2800DW; other drivers start at "Normal", which is an estimate. The gray level is saved per printer and also applies to the test page. Solid black text does not change.
+Laser toner spreads slightly around each dot, which can make grays print darker than intended. Where potg turns grays into dots itself (HBP, PCL 5, foo2zjs, CAPT, and HP lasers), it lightens them to compensate. For these drivers, print settings let you switch between **Fine detail** and **Smooth dots** and adjust the **Gray level** slider, which is also on the printer's setup page. Brother printers using HBP start at "Lighter by 2", which was chosen on a real MFC-L2800DW; other drivers start at "Normal", which is an estimate. The gray level is saved per printer and also applies to the test page, which has a bar for every combination of the two settings, so one print shows which suits your printer. Solid black text does not change.
 
 ## Supported printers
 

@@ -140,6 +140,32 @@ class ModelTest {
     }
 
     @Test
+    fun `samples print with their own gray settings`() {
+        val width = 128
+        val page = Rows { y, row -> for (x in row.indices) row[x] = (x * 2 + y).coerceAtMost(255).toByte() }
+        val sample = DotSample(24, 8, 51, 32, Halftone.DOTS, -3)
+        val sampled = SampledRows(page, listOf(sample))
+        val job = Halftoner(width, Halftone.DIFFUSION, 4)
+        val alone = Halftoner(sample.width, sample.mode, sample.lightness)
+        val gray = ByteArray(width)
+        val plain = ByteArray(width)
+        val bits = ByteArray(width / 8)
+        val expected = ByteArray((sample.width + 7) / 8)
+        fun ByteArray.bit(x: Int) = this[x shr 3].toInt() shr (7 - (x and 7)) and 1
+        for (y in 0 until 48) {
+            sampled.read(y, gray)
+            page.read(y, plain)
+            job.convert(gray, bits, y)
+            val inside = y in 8 until 40
+            if (inside) {
+                alone.convert(plain.copyOfRange(24, 75), expected, y)
+                for (x in 0 until sample.width) assertEquals("$x,$y", expected.bit(x), bits.bit(24 + x))
+            }
+            for (x in 0 until width) if (!inside || x !in 24 until 75) assertEquals(plain[x], gray[x])
+        }
+    }
+
+    @Test
     fun `gray correction keeps the ends and the order`() {
         for (mode in Halftone.entries) {
             val all = (-Halftoner.MAX_LIGHTNESS..Halftoner.MAX_LIGHTNESS).map { Halftoner.tones(mode, it) }

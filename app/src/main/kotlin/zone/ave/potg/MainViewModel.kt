@@ -365,7 +365,12 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     "Driver" to (printer?.driver?.label ?: Driver.HBP.label),
                     "Printed" to DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date()),
                 )
-                val document = { TestPage(paper, page, about) }
+                // Without a printer, the output is for HBP.
+                val driver = if (printer == null) DriverChoice(Driver.HBP) else printer.driver
+                val grays = if (!Catalog.drivers(app).makesDots(driver, options)) null else {
+                    options.halftone to (printer?.lightness ?: options.lightness)
+                }
+                val document = { TestPage(paper, page, about, grays) }
                 document to document().use { page -> runCatching { Layout.preview(page, 0, paper, s.fit, 720) }.getOrNull() }
             }
             submit(key, options, null, preview, document)

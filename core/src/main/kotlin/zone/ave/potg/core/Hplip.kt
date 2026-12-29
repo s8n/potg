@@ -30,6 +30,15 @@ class HplipTable(text: String) {
         val trays = rows.filter { it[0] == "S" }.associate { it[2] to it[3] }
         val types = rows.filter { it[0] == "T" }.associate { it[2] to (it[3] to it[4]) }
 
+        fun mode(options: PrintOptions): Mode {
+            val qualities = when {
+                options.mediaType == MediaType.GLOSSY_PHOTO -> listOf("P", "N", "D")
+                options.mediaType == MediaType.PLAIN && (options.dpi < 600 || options.tonerSave) -> listOf("D", "N", "P")
+                else -> listOf("N", "P", "D")
+            }
+            return modes.minWith(compareBy({ it.color != options.color }, { qualities.indexOf(it.quality) }))
+        }
+
         fun area(paper: Paper, twoSided: Boolean) = areas[paper.name to twoSided]
     }
 
@@ -67,12 +76,7 @@ class HplipEncoder(private val options: PrintOptions, private val printer: Hplip
         if (options.mediaType != MediaType.PLAIN && options.mediaType.name !in printer.types) {
             throw IOException("This printer has no paper type \"${options.mediaType.label}\"")
         }
-        val qualities = when {
-            options.mediaType == MediaType.GLOSSY_PHOTO -> listOf("P", "N", "D")
-            options.mediaType == MediaType.PLAIN && (options.dpi < 600 || options.tonerSave) -> listOf("D", "N", "P")
-            else -> listOf("N", "P", "D")
-        }
-        mode = printer.modes.minWith(compareBy({ it.color != options.color }, { qualities.indexOf(it.quality) }))
+        mode = printer.mode(options)
         bits = mode.isBits
         channels = if (options.color && mode.color) 3 else 1
         val scale = mode.dpi / 72.0

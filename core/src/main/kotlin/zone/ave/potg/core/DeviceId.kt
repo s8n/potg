@@ -129,6 +129,10 @@ class Drivers(
         else -> false
     }
 
+    /** Like [makesDots], but for one job, as some HP printers only need it in some modes. */
+    fun makesDots(choice: DriverChoice?, options: PrintOptions): Boolean =
+        if (choice?.driver == Driver.HPLIP) hplip.features(choice.model!!).mode(options).isBits else makesDots(choice)
+
     /** The [PrintOptions.lightness] to use until the user picks one. HBP's was chosen on paper, on an MFC-L2800DW. */
     fun defaultLightness(choice: DriverChoice?): Int = if (choice?.driver == Driver.HBP) 2 else 0
 

@@ -88,3 +88,31 @@ class Halftoner(private val width: Int, private val mode: Halftone, lightness: I
         ).map { row -> IntArray(8) { 255 - row[it] * 254 / 63 } }.toTypedArray()
     }
 }
+
+/** A part of a page, in pixels of its [RasterWindow], that gets its own dots whatever the job's options are. */
+data class DotSample(val x: Int, val y: Int, val width: Int, val height: Int, val mode: Halftone, val lightness: Int)
+
+/** Turns [samples] into black and white in advance. Encoders keep those exactly, so their own settings do not matter there. */
+class SampledRows(private val rows: Rows, samples: List<DotSample>) : Rows {
+    private class Sample(val area: DotSample) {
+        val halftoner = Halftoner(area.width, area.mode, area.lightness)
+        val gray = ByteArray(area.width)
+        val bits = ByteArray((area.width + 7) / 8)
+    }
+
+    private val samples = samples.filter { it.width > 0 && it.height > 0 }.map(::Sample)
+
+    override fun read(y: Int, row: ByteArray) {
+        rows.read(y, row)
+        for (sample in samples) {
+            val area = sample.area
+            if (y !in area.y until area.y + area.height) continue
+            row.copyInto(sample.gray, 0, area.x, area.x + area.width)
+            sample.halftoner.convert(sample.gray, sample.bits, y)
+            for (i in 0 until area.width) {
+                val black = sample.bits[i shr 3].toInt() shr (7 - (i and 7)) and 1 == 1
+                row[area.x + i] = if (black) 0 else -1
+            }
+        }
+    }
+}

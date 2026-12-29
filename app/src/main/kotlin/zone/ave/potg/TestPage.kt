@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
@@ -18,14 +19,22 @@ import androidx.core.graphics.withRotation
 import java.text.DecimalFormat
 import kotlin.math.cos
 import kotlin.math.sin
+import zone.ave.potg.core.Halftone
+import zone.ave.potg.core.Halftoner
 import zone.ave.potg.core.Paper
 
-/** A page in the style of the classic CUPS test page. [page] and [printer] are the two halves of the table. */
+/**
+ * A page in the style of the classic CUPS test page. [page] and [printer] are the two halves of the table.
+ * With [grays], the current gray settings, it also has a bar for every gray setting there is.
+ */
 class TestPage(
     private val paper: Paper,
     private val page: List<Pair<String, String>>,
     private val printer: List<Pair<String, String>>,
+    private val grays: Pair<Halftone, Int>? = null,
 ) : Document {
+    /** How far the bars push down what is below them. A4 and Letter have that much room to spare. */
+    private val pushed = if (grays == null) 0f else BARS
     override val pageCount = 1
     override fun size(page: Int) = paper.widthPt.toFloat() to paper.heightPt.toFloat()
     override fun needsMargin(page: Int) = false
@@ -36,13 +45,67 @@ class TestPage(
         val (w, h) = size(0)
         // Frames at 12, 18 and 24 points show how close to the edge the printer gets.
         for (inset in listOf(12f, 18f, RULER)) canvas.drawRect(inset, inset, w - inset, h - inset, line(0.5f))
-        // The rulers keep their real size. Everything else is laid out for A4 and shrinks to fit between them.
         rulers(canvas, w, h)
-        val scale = minOf(1f, (w - 2 * INSIDE) / (RIGHT + 4 - LEFT), (h - 2 * INSIDE) / (BOTTOM - TOP))
-        canvas.translate(w / 2, h / 2)
-        canvas.scale(scale, scale)
-        canvas.translate(-(LEFT + RIGHT) / 2, -(TOP + BOTTOM) / 2)
-        content(canvas, scale)
+        canvas.concat(contentMatrix())
+        content(canvas, contentScale())
+    }
+
+    /** The rulers keep their real size. Everything else is laid out for A4 and shrinks to fit between them. */
+    private fun contentScale(): Float {
+        val (w, h) = size(0)
+        return minOf(1f, (w - 2 * INSIDE) / (RIGHT + 4 - LEFT), (h - 2 * INSIDE) / (BOTTOM + pushed - TOP))
+    }
+
+    private fun contentMatrix() = Matrix().apply {
+        val (w, h) = size(0)
+        setTranslate(-(LEFT + RIGHT) / 2, -(TOP + BOTTOM + pushed) / 2)
+        postScale(contentScale(), contentScale())
+        postTranslate(w / 2, h / 2)
+    }
+
+    /** From darkest to lightest, "Fine detail" on the left and "Smooth dots" on the right. */
+    private val bars = if (grays == null) emptyList() else Halftone.entries.flatMapIndexed { column, mode ->
+        (-Halftoner.MAX_LIGHTNESS..Halftoner.MAX_LIGHTNESS).mapIndexed { row, lightness ->
+            val left = LEFT + column * (RIGHT - LEFT + BAR_GAP) / 2 + BAR_LABEL
+            val top = 417f + row * 7
+            GraySample(RectF(left, top, left + (RIGHT - LEFT - BAR_GAP) / 2 - BAR_LABEL, top + 6), mode, lightness)
+        }
+    }
+
+    override fun samples(page: Int): List<GraySample> {
+        val matrix = contentMatrix()
+        return bars.map { bar -> GraySample(RectF().also { matrix.mapRect(it, bar.area) }, bar.mode, bar.lightness) }
+    }
+
+    private fun bars(canvas: Canvas) {
+        for (mode in Halftone.entries) {
+            canvas.drawText(mode.label, bars.first { it.mode == mode }.area.left, 413f, text(8f, bold = true))
+        }
+        for (bar in bars) {
+            val area = bar.area
+            val current = bar.mode to bar.lightness == grays
+            // Without the white step, which would look like a gap here.
+            val step = area.width() / 10
+            for (i in 1..10) {
+                val gray = 255 - i * 255 / 10
+                canvas.drawRect(area.left + (i - 1) * step, area.top, area.left + i * step, area.bottom, Paint().apply {
+                    color = Color.rgb(gray, gray, gray)
+                })
+            }
+            canvas.drawText(lightnessLabel(bar.lightness), area.left - 4, area.bottom - 0.8f, text(6f, Paint.Align.RIGHT, bold = current))
+            if (current) {
+                canvas.drawPath(Path().apply {
+                    moveTo(area.left - BAR_LABEL, area.top)
+                    lineTo(area.left - BAR_LABEL + 5, area.centerY())
+                    lineTo(area.left - BAR_LABEL, area.bottom)
+                    close()
+                }, Paint(Paint.ANTI_ALIAS_FLAG))
+            }
+        }
+        canvas.drawText(
+            "The arrow marks the current setting. Pick the bar with the most even steps, and set its Grays and Gray level in the app.",
+            WIDTH / 2, 490f, text(7.5f, Paint.Align.CENTER),
+        )
     }
 
     /** Centimeters at the top and right, inches at the bottom and left, all measured from the edge of the paper. */
@@ -116,6 +179,9 @@ class TestPage(
             "The gray steps should all look different, and the solid black should have no stripes or gaps.",
             WIDTH / 2, 394f, text(8.5f, Paint.Align.CENTER),
         )
+
+        if (grays != null) bars(canvas)
+        canvas.translate(0f, pushed)
 
         listOf(0.12f, 0.25f, 0.5f, 1f, 2f).forEachIndexed { i, width ->
             val y = 422f + i * 13
@@ -204,6 +270,11 @@ class TestPage(
         const val LEFT = 60f
         const val RIGHT = WIDTH - LEFT
         const val TABLE = 534f
+
+        /** The room that the gray bars take, the space for the text before each, and the space between the columns. */
+        const val BARS = 78f
+        const val BAR_LABEL = 46f
+        const val BAR_GAP = 14f
         const val ROW = 21f
 
         /** Where values start in each half of the table. */
