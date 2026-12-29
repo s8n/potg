@@ -96,7 +96,7 @@ fun PrintScreen(
 ) {
     val hasDocument = state.pageCount > 0
     val document = @Composable { modifier: Modifier ->
-        if (hasDocument) DocumentPreview(state, model, onOpen, modifier) else NoDocument(onOpen, modifier)
+        if (hasDocument) DocumentPreview(state, model, modifier) else NoDocument(state.loading, onOpen, model::openTestPage, modifier)
     }
     val controls = @Composable { modifier: Modifier ->
         Column(modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 20.dp), Arrangement.spacedBy(10.dp)) {
@@ -188,7 +188,7 @@ private fun PrintButton(state: UiState, onOpen: () -> Unit, onPrinters: () -> Un
 }
 
 @Composable
-private fun NoDocument(onOpen: () -> Unit, modifier: Modifier) = Column(
+private fun NoDocument(loading: Boolean, onOpen: () -> Unit, onTestPage: () -> Unit, modifier: Modifier) = Column(
     modifier.verticalScroll(rememberScrollState()).padding(horizontal = 28.dp, vertical = 16.dp),
     Arrangement.spacedBy(26.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
 ) {
@@ -211,6 +211,7 @@ private fun NoDocument(onOpen: () -> Unit, modifier: Modifier) = Column(
             "Open a PDF or pictures here, or share them to PrintOnTheGo from another app.",
             color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
         )
+        SecondButton("Test page", Modifier.padding(top = 8.dp), !loading, onTestPage)
     }
 }
 
@@ -221,7 +222,7 @@ fun Sheet(preview: Bitmap?, description: String?, modifier: Modifier) = Box(modi
 }
 
 @Composable
-private fun DocumentPreview(state: UiState, model: MainViewModel, onOpen: () -> Unit, modifier: Modifier) = Column(
+private fun DocumentPreview(state: UiState, model: MainViewModel, modifier: Modifier) = Column(
     modifier.padding(horizontal = 12.dp), horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     val paper = state.options.paper
@@ -249,14 +250,14 @@ private fun DocumentPreview(state: UiState, model: MainViewModel, onOpen: () -> 
         }
         Column(Modifier.weight(1f, fill = false).padding(horizontal = 4.dp)) {
             Text(state.documentName.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
-            Muted("Page ${state.previewPage + 1} of ${state.pageCount}")
+            Muted(if (state.testPage) "Shows the printer and settings" else "Page ${state.previewPage + 1} of ${state.pageCount}")
         }
         if (state.pageCount > 1) {
             IconButton({ model.showPage(state.previewPage + 1) }, enabled = state.previewPage < state.pageCount - 1) {
                 Icon(Icons.Next, "Next page", Modifier.size(20.dp))
             }
         }
-        TextButton(onOpen) { Text("Change") }
+        IconButton(model::closeDocument) { Icon(Icons.Close, "Close", Modifier.size(20.dp)) }
     }
 }
 

@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -54,6 +55,8 @@ data class UiState(
     /** Whether files are being read, while the last document is still there. */
     val loading: Boolean = false,
     val documentName: String? = null,
+    /** Whether the document is the test page, which shows the printer and the options and so changes with them. */
+    val testPage: Boolean = false,
     val pageCount: Int = 0,
     val previewPage: Int = 0,
     val preview: Bitmap? = null,
@@ -145,6 +148,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 models = drivers.models,
             ).suitOptions(drivers)
         }
+        if (state.value.testPage) drawPreview()
         return printers
     }
 
@@ -228,7 +232,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun setOptions(options: PrintOptions) {
-        val redraw = options.paper != state.value.options.paper
+        val redraw = options.paper != state.value.options.paper || state.value.testPage
         Settings.save(app, options)
         state.update { it.copy(options = options) }
         if (redraw) drawPreview()
@@ -288,7 +292,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                     }
                     state.update {
                         it.copy(
-                            documentName = imported.name, pageCount = opened.pageCount, previewPage = 0, preview = null, range = "",
+                            documentName = imported.name, testPage = false, pageCount = opened.pageCount, previewPage = 0, preview = null, range = "",
                             options = it.options.copy(copies = 1),
                         )
                     }
@@ -304,12 +308,37 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun openTestPage() = replaceDocument {
+        it.copy(documentName = "Test page", testPage = true, pageCount = 1, options = it.options.copy(copies = 1))
+    }
+
+    /** Goes back to having nothing to print. */
+    fun closeDocument() = replaceDocument { it.copy(documentName = null, testPage = false, pageCount = 0) }
+
+    /** Lets go of any opened files. */
+    private fun replaceDocument(change: (UiState) -> UiState) {
+        val opening = openJob
+        openJob = viewModelScope.launch(Dispatchers.IO) {
+            opening?.cancelAndJoin()
+            previewJob?.cancelAndJoin()
+            documentLock.withLock {
+                runCatching { document?.close() }
+                document = null
+                // A job may still be reading them; if so, they are cleared on the next start.
+                if (PrintJobs.isIdle()) files?.delete()
+                files = null
+                state.update { change(it.copy(previewPage = 0, preview = null, range = "", loading = false, message = null)) }
+            }
+            if (state.value.testPage) drawPreview()
+        }
+    }
+
     private fun drawPreview() {
         previewJob?.cancel()
         previewJob = viewModelScope.launch(Dispatchers.IO) {
             documentLock.withLock {
-                val document = document ?: return@withLock
                 val s = state.value
+                val document = (if (s.testPage) testPage(s) else document) ?: return@withLock
                 val bitmap = runCatching { Layout.preview(document, s.previewPage, s.options.paper, s.fit, 720) }
                 state.update { it.copy(preview = bitmap.getOrNull(), message = bitmap.exceptionOrNull()?.message ?: it.message) }
             }
@@ -319,62 +348,54 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
     fun print() {
         val s = state.value
         if (s.loading) return
+        val key = s.selected ?: return
+        if (s.testPage) {
+            submit(key, s.options.copy(jobName = "PrintOnTheGo test page"), null, s.preview) { testPage(s) }
+            return
+        }
         val files = files ?: return
-        submit(s.selected ?: return, s.options.copy(jobName = files.name), s.pages, s.preview) { files.open() }
+        submit(key, s.options.copy(jobName = files.name), s.pages, s.preview) { files.open() }
     }
 
-    /** Uses the last options, but what was chosen for one printer may not exist in another. */
-    fun printTestPage(key: String) {
-        val s = state.value
-        val printer = s.printers.firstOrNull { it.key == key }
-        val options = s.options.copy(
-            jobName = "PrintOnTheGo test page", copies = 1, duplex = Duplex.NONE, tray = Tray.AUTO, mediaType = MediaType.PLAIN,
-            color = true, tonerSave = false,
-        )
+    /** Blocks, as asking a driver what it can do may start a program. */
+    private fun testPage(s: UiState): TestPage {
+        val printer = s.printer
+        val options = s.options
         val paper = options.paper
-        viewModelScope.launch {
-            val (document, preview) = withContext(Dispatchers.IO) {
-                // Asking a driver may start a program.
-                val limits = runCatching { PrintJobs.printableArea(app, printer, options) }.fold({ area ->
-                    // The driver sends whole pages, and the printer leaves out what it cannot reach.
-                    if (area == null) "Decided by the printer" else {
-                        fun mm(pixels: Int) = "%.1f".format(pixels * 25.4 / area.dpi)
-                        "${mm(area.x)} × ${mm(area.y)} to ${mm(area.x + area.width)} × ${mm(area.y + area.height)} mm"
-                    }
-                }, { "Unknown" })
-                val page = listOf(
-                    "Paper" to paper.label,
-                    "Size" to "%.0f × %.0f mm (%.2f × %.2f in)".format(
-                        paper.widthPt / 72 * 25.4, paper.heightPt / 72 * 25.4, paper.widthPt / 72, paper.heightPt / 72,
-                    ),
-                    "Media limits" to limits,
-                    "Resolution" to "${options.dpi} dpi, if supported",
-                    "Grays" to options.halftone.label + when {
-                        printer?.makesDots != true || printer.lightness == 0 -> ""
-                        else -> ", " + lightnessLabel(printer.lightness).lowercase()
-                    },
-                )
-                val about = listOf(
-                    "Name" to (printer?.name ?: "File"),
-                    "Make and model" to (printer?.deviceId?.makeAndModel ?: "Not reported"),
-                    "Connection" to when (printer?.link) {
-                        is Link.Usb -> "USB"
-                        is Link.Network -> "Network"
-                        null -> "None"
-                    },
-                    "Driver" to (printer?.driver?.label ?: Driver.HBP.label),
-                    "Printed" to DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date()),
-                )
-                // Without a printer, the output is for HBP.
-                val driver = if (printer == null) DriverChoice(Driver.HBP) else printer.driver
-                val grays = if (!Catalog.drivers(app).makesDots(driver, options)) null else {
-                    options.halftone to (printer?.lightness ?: options.lightness)
-                }
-                val document = { TestPage(paper, page, about, grays) }
-                document to document().use { page -> runCatching { Layout.preview(page, 0, paper, s.fit, 720) }.getOrNull() }
+        // Output to a file is for HBP.
+        val driver = if (s.selected == FILE_PRINTER) DriverChoice(Driver.HBP) else printer?.driver
+        val limits = if (driver == null) "Unknown" else runCatching { PrintJobs.printableArea(app, printer, options) }.fold({ area ->
+            // The driver sends whole pages, and the printer leaves out what it cannot reach.
+            if (area == null) "Decided by the printer" else {
+                fun mm(pixels: Int) = "%.1f".format(pixels * 25.4 / area.dpi)
+                "${mm(area.x)} × ${mm(area.y)} to ${mm(area.x + area.width)} × ${mm(area.y + area.height)} mm"
             }
-            submit(key, options, null, preview, document)
-        }
+        }, { "Unknown" })
+        val lightness = printer?.lightness ?: options.lightness
+        val makesDots = Catalog.drivers(app).makesDots(driver, options)
+        val page = listOf(
+            "Paper" to paper.label,
+            "Size" to "%.0f × %.0f mm (%.2f × %.2f in)".format(
+                paper.widthPt / 72 * 25.4, paper.heightPt / 72 * 25.4, paper.widthPt / 72, paper.heightPt / 72,
+            ),
+            "Media limits" to limits,
+            "Resolution" to "${options.dpi} dpi, if supported",
+            "Grays" to if (!makesDots) "Decided by the driver or printer" else {
+                options.halftone.label + if (lightness == 0) "" else ", " + lightnessLabel(lightness).lowercase()
+            },
+        )
+        val about = listOf(
+            "Name" to (printer?.name ?: if (s.selected == FILE_PRINTER) "File" else "None"),
+            "Make and model" to (printer?.deviceId?.makeAndModel ?: "Not reported"),
+            "Connection" to when (printer?.link) {
+                is Link.Usb -> "USB"
+                is Link.Network -> "Network"
+                null -> "None"
+            },
+            "Driver" to (driver?.label ?: "None"),
+            "Printed" to DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date()),
+        )
+        return TestPage(paper, page, about, if (makesDots) options.halftone to lightness else null)
     }
 
     private fun submit(key: String, options: PrintOptions, pages: List<Int>?, preview: Bitmap?, document: () -> Document) {

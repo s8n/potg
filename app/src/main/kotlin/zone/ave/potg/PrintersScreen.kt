@@ -60,7 +60,6 @@ fun PrintersScreen(
     onBack: () -> Unit,
     onSelected: () -> Unit,
     onSetUp: (String) -> Unit,
-    onTestFile: () -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
     ScreenTitle("Printers", onBack)
     Column(
@@ -86,7 +85,7 @@ fun PrintersScreen(
                     PrinterRow("File (debug)", "Writes files/output.prn", state.selected == FILE_PRINTER, onClick = {
                         model.select(FILE_PRINTER)
                         onSelected()
-                    }) { SecondButton("Test page", onClick = onTestFile) }
+                    }) {}
                 }
             }
         }
@@ -146,7 +145,7 @@ private fun AddByAddress(contacting: Boolean, onAdd: (String) -> Unit) = Column(
 }
 
 @Composable
-fun PrinterScreen(printer: Printer, model: MainViewModel, onBack: () -> Unit, onChooseModel: () -> Unit, onTestPage: () -> Unit) = Column(Modifier.fillMaxSize()) {
+fun PrinterScreen(printer: Printer, model: MainViewModel, onBack: () -> Unit, onChooseModel: () -> Unit) = Column(Modifier.fillMaxSize()) {
     ScreenTitle(printer.name, onBack)
     Column(
         Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 24.dp),
@@ -168,7 +167,7 @@ fun PrinterScreen(printer: Printer, model: MainViewModel, onBack: () -> Unit, on
             if (unknown) {
                 Text("Not in the list?", inset.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
                 Muted(
-                    "Try a general driver, and print the test page first. The wrong driver can print pages of garbage.",
+                    "Try a general driver, and print the test page from the main screen first. The wrong driver can print pages of garbage.",
                     inset.padding(top = 4.dp, bottom = 8.dp),
                 )
                 Line()
@@ -200,13 +199,10 @@ fun PrinterScreen(printer: Printer, model: MainViewModel, onBack: () -> Unit, on
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SecondButton("Print test page", Modifier.weight(1f), !unknown, onTestPage)
-            if (printer.link is Link.Network) {
-                SecondButton("Forget") {
-                    model.forget(printer)
-                    onBack()
-                }
+        if (printer.link is Link.Network) {
+            SecondButton("Forget", Modifier.fillMaxWidth()) {
+                model.forget(printer)
+                onBack()
             }
         }
     }

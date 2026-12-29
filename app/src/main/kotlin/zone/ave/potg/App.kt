@@ -113,7 +113,6 @@ fun App(model: MainViewModel) {
                         printer, model,
                         onBack = { place = Place.PRINTERS },
                         onChooseModel = { place = Place.MODEL },
-                        onTestPage = { start { model.printTestPage(printer.key) } },
                     )
                     // Also for a moment when a printer has been unplugged or forgotten.
                     else -> PrintersScreen(
@@ -121,7 +120,6 @@ fun App(model: MainViewModel) {
                         onBack = { place = Place.PRINT },
                         onSelected = { place = Place.PRINT },
                         onSetUp = ::setUp,
-                        onTestFile = { start { model.printTestPage(FILE_PRINTER) } },
                     )
                 }
             }

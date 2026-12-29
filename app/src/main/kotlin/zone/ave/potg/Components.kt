@@ -52,6 +52,7 @@ object Icons {
     val Back = icon("M15 5l-7 7l7 7")
     val Check = icon("M5 12l5 5l9-10")
     val Plus = icon("M12 5v14M5 12h14")
+    val Close = icon("M6 6l12 12M18 6l-12 12")
     val Minus = icon("M5 12h14")
     val Adjust = icon("M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5")
 

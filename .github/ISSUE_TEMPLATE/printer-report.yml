@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Reports of printers that work are as useful as problems. Please print the test page first: open **Printers**, tap the button next to your printer, then **Print test page**.
+        Reports of printers that work are as useful as problems. Please print the test page first: choose your printer, tap **Test page** on the main screen, then print it.
   - type: input
     id: model
     attributes:
