@@ -210,9 +210,9 @@ class TestPage(
             y += size * 0.6f + 7
         }
 
-        cardCheck(canvas, scale)
         table(canvas)
-        canvas.drawText("Printed with PrintOnTheGo ${BuildConfig.VERSION_NAME}", LEFT, BOTTOM - 4, text(9f))
+        canvas.drawText("Printed with PrintOnTheGo ${BuildConfig.VERSION_NAME}", LEFT, BOTTOM - 31, text(9f))
+        cardCheck(canvas, scale)
     }
 
     /** Two lines as far apart as the sides of a bank card, in real size however much the rest had to shrink. */
@@ -220,8 +220,8 @@ class TestPage(
         // ISO/IEC 7810 ID-1, which most ID cards and driver's licenses follow too.
         val (side, length) = listOf("long side, 85.6 mm" to 8.56f, "short side, 54 mm" to 5.398f)
             .map { (side, cm) -> side to cm * CM / scale }.firstOrNull { it.second <= RIGHT - LEFT } ?: return
-        for (x in listOf(WIDTH / 2 - length / 2, WIDTH / 2 + length / 2)) canvas.drawLine(x, 491f, x, 505f, line(0.4f / scale))
-        canvas.drawText("Measure with a credit card, ID, etc. ($side)", WIDTH / 2, 501f, text(8.5f, Paint.Align.CENTER))
+        for (x in listOf(WIDTH / 2 - length / 2, WIDTH / 2 + length / 2)) canvas.drawLine(x, BOTTOM - 16, x, BOTTOM - 2, line(0.4f / scale))
+        canvas.drawText("Measure with a credit card, ID, etc. ($side)", WIDTH / 2, BOTTOM - 6, text(8.5f, Paint.Align.CENTER))
     }
 
     /** Every hue around the edge, fading to white in the middle. */
@@ -295,7 +295,7 @@ class TestPage(
         const val BOTTOM = 672f
         const val LEFT = 60f
         const val RIGHT = WIDTH - LEFT
-        const val TABLE = 534f
+        const val TABLE = 516f
 
         /** The extra room that the gray bars take, the height of a row, the space for the text before each bar, and the space between the columns. */
         const val BARS = 78f
