@@ -36,6 +36,8 @@ data class Printer(
     /** See [PrintOptions.lightness]. Printers differ in how much their toner spreads, so each has its own. */
     val lightness: Int,
     val makesDots: Boolean,
+    /** Also true if that is not known yet. */
+    val hasColor: Boolean,
 ) {
     val driver get() = chosen ?: candidates.firstOrNull()
 

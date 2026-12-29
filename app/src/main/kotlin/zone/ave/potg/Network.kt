@@ -122,6 +122,7 @@ object NetworkPrinters {
         return Printer(
             printer.key, printer.name.ifBlank { printer.endpoints.firstOrNull()?.host ?: "Network printer" }, Link.Network(printer), true, id, hasRaw, hasIpp,
             chosen, candidates, Printers.lightness(context, printer.key, chosen ?: candidates.firstOrNull()), Catalog.drivers(context).makesDots(chosen ?: candidates.firstOrNull()),
+            Catalog.drivers(context).hasColor(chosen ?: candidates.firstOrNull(), id?.urf),
         )
     }
 

@@ -23,7 +23,7 @@ In the app, you can configure:
 - **Pages:** all, current page, odd/even, or a range such as `1-2, 5`
 - **Copies:** 1–99
 - **Paper & layout:** A4, A5, A6, B5, Letter, Legal, Executive, DL and C5 envelopes; fit to paper; one-sided or two-sided (long or short edge)
-- **Quality:** 300 or 600 dpi, color (on drivers that support it), and toner/ink saving (where supported)
+- **Quality:** 300 or 600 dpi, color or grayscale (on drivers that support color), and toner/ink saving (where supported)
 - **Tray & paper type:** when supported by the driver (jobs sent through Android's print dialog always use the automatic tray and plain paper)
 
 ### Grays and toner spread

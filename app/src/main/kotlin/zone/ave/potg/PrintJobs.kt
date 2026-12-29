@@ -39,7 +39,7 @@ import zone.ave.potg.core.pickResolution
 const val FILE_PRINTER = "file"
 
 /** What the app shows about a job that was started in it, rather than from Android's print dialog. */
-class OwnJob(val printer: String, val preview: Bitmap?)
+class OwnJob(val printer: String, val preview: Bitmap?, val isGray: Boolean)
 
 data class JobState(
     val id: Int,

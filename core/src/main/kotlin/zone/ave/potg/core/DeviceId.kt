@@ -133,6 +133,15 @@ class Drivers(
     fun makesDots(choice: DriverChoice?, options: PrintOptions): Boolean =
         if (choice?.driver == Driver.HPLIP) hplip.features(choice.model!!).mode(options).isBits else makesDots(choice)
 
+    /** Whether pages may come out in color, as far as is known. [urf] is what the printer says about itself. */
+    fun hasColor(choice: DriverChoice?, urf: String?): Boolean = when (choice?.driver) {
+        Driver.HBP, Driver.PCL5, Driver.CAPT, Driver.FOO2ZJS -> false
+        Driver.URF, Driver.IPP -> urf == null || UrfCapabilities(urf).color
+        Driver.ESCPR -> escpr.features(choice.model!!).color
+        Driver.HPLIP -> hplip.features(choice.model!!).modes.any { it.color }
+        Driver.GUTENPRINT, Driver.POSTSCRIPT, null -> true
+    }
+
     /** The [PrintOptions.lightness] to use until the user picks one. HBP's was chosen on paper, on an MFC-L2800DW. */
     fun defaultLightness(choice: DriverChoice?): Int = if (choice?.driver == Driver.HBP) 2 else 0
 

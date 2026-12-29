@@ -66,6 +66,10 @@ data class UiState(
     val wallpaperColors: Boolean = false,
 ) {
     val printer get() = printers.firstOrNull { it.key == selected }
+    val hasColor get() = printer?.hasColor ?: (selected != FILE_PRINTER)
+
+    /** Whether pages will come out without color, so that the preview should not have any either. */
+    val isGray get() = !options.color || !hasColor
     val nearby get() = found.filter { new -> printers.none { it.key == new.key } }
     val pages get() = parsePageRange(range, pageCount)
 }
@@ -409,7 +413,7 @@ class MainViewModel(private val app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             clearMessage()
-            PrintJobs.submit(app, key, options, s.fit, pages, OwnJob(printer?.name ?: "File", preview), document = document)
+            PrintJobs.submit(app, key, options, s.fit, pages, OwnJob(printer?.name ?: "File", preview, s.isGray), document = document)
             if (printer != null) PrintJobService.start(app)
         }
     }

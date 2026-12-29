@@ -134,6 +134,18 @@ class ModelTest {
     }
 
     @Test
+    fun `knows which printers have no color`() {
+        fun color(id: String) = DeviceId.parse(id).let { drivers.hasColor(first(id), it.urf) }
+        assertFalse(color("MFG:Brother;CMD:HBP;"))
+        assertFalse(color("MFG:Canon;MDL:LBP2900;CMD:CAPT;"))
+        assertTrue(color("MFG:EPSON;CMD:ESCPL2,BDC,D4,D4PX,ESCPR7,END4,GENEP,URF;MDL:ET-2750 Series;CLS:PRINTER;"))
+        assertTrue(drivers.hasColor(null, null))
+        assertTrue(drivers.hasColor(DriverChoice(Driver.IPP), null))
+        assertTrue(drivers.hasColor(DriverChoice(Driver.IPP), "W8,SRGB24,RS600"))
+        assertFalse(drivers.hasColor(DriverChoice(Driver.IPP), "W8,RS600"))
+    }
+
+    @Test
     fun `only HBP starts with lighter grays`() {
         for (driver in Driver.entries) assertEquals(if (driver == Driver.HBP) 2 else 0, drivers.defaultLightness(DriverChoice(driver)))
         assertEquals(0, drivers.defaultLightness(null))

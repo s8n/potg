@@ -119,6 +119,7 @@ private fun Paper(job: JobState) {
     Sheet(
         preview, null,
         Modifier.widthIn(max = 420.dp).fillMaxWidth(0.68f).aspectRatio(ratio).graphicsLayer { translationY = -inside.value * size.height },
+        job.own?.isGray == true,
     )
 }
 

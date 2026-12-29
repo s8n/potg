@@ -59,6 +59,7 @@ object UsbPrinters {
         return Printer(
             key, name, Link.Usb(device), usb.hasPermission(device), id, hasRaw, hasIpp,
             chosen, candidates, Printers.lightness(context, key, chosen ?: candidates.firstOrNull()), Catalog.drivers(context).makesDots(chosen ?: candidates.firstOrNull()),
+            Catalog.drivers(context).hasColor(chosen ?: candidates.firstOrNull(), id?.urf),
         )
     }
 

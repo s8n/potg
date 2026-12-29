@@ -144,11 +144,7 @@ class PotgPrintService : PrintService() {
         private fun describe(printer: Printer): PrinterInfo {
             val id = generatePrinterId(printer.key)
             val urf = UrfCapabilities(printer.deviceId?.urf)
-            val color = when (printer.driver?.driver) {
-                Driver.HBP, Driver.PCL5, Driver.CAPT, Driver.FOO2ZJS, null -> false
-                Driver.URF, Driver.IPP -> printer.deviceId?.urf == null || urf.color
-                Driver.ESCPR, Driver.HPLIP, Driver.GUTENPRINT, Driver.POSTSCRIPT -> true
-            }
+            val color = printer.driver != null && printer.hasColor
             val duplex = printer.deviceId?.urf == null || urf.duplex
             return PrinterInfo.Builder(id, printer.name, PrinterInfo.STATUS_IDLE)
                 .setDescription(printer.where)

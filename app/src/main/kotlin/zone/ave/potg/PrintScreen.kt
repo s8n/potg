@@ -57,6 +57,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -217,8 +219,13 @@ private fun NoDocument(loading: Boolean, onOpen: () -> Unit, onTestPage: () -> U
 
 /** A sheet of paper, which stays white in the dark theme. */
 @Composable
-fun Sheet(preview: Bitmap?, description: String?, modifier: Modifier) = Box(modifier.shadow(6.dp).background(Color.White)) {
-    if (preview != null) Image(preview.asImageBitmap(), description, Modifier.fillMaxSize())
+fun Sheet(preview: Bitmap?, description: String?, modifier: Modifier, isGray: Boolean) = Box(modifier.shadow(6.dp).background(Color.White)) {
+    if (preview != null) Image(preview.asImageBitmap(), description, Modifier.fillMaxSize(), colorFilter = GRAY.takeIf { isGray })
+}
+
+/** Weighs the colors like [BitmapSource] does for printing. */
+private val GRAY = floatArrayOf(77 / 256f, 150 / 256f, 29 / 256f, 0f, 0f).let { row ->
+    ColorFilter.colorMatrix(ColorMatrix(row + row + row + floatArrayOf(0f, 0f, 0f, 1f, 0f)))
 }
 
 @Composable
@@ -240,6 +247,7 @@ private fun DocumentPreview(state: UiState, model: MainViewModel, modifier: Modi
                     if (moved > 40.dp.toPx()) model.showPage(state.previewPage - 1)
                 }) { _, by -> moved += by }
             },
+            state.isGray,
         )
     }
     Row(Modifier.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -301,13 +309,13 @@ private fun SettingsSummary(state: UiState, onClick: () -> Unit) = Row(
         val tray = if (o.tray == Tray.AUTO) "Automatic tray" else o.tray.label
         val type = if (o.mediaType == MediaType.PLAIN) "plain paper" else o.mediaType.label.lowercase()
         val saving = "saving toner or ink".takeIf { o.tonerSave && state.driver in SAVES_TONER }
-        Muted(listOfNotNull(tray, type, saving).joinToString(", "))
+        val gray = "grayscale".takeIf { !o.color && state.hasColor }
+        Muted(listOfNotNull(tray, type, gray, saving).joinToString(", "))
     }
     Icon(Icons.Next, null, Modifier.size(20.dp))
 }
 
 private val UiState.driver get() = printer?.driver?.driver
-private val HAS_COLOR = listOf(Driver.IPP, Driver.URF, Driver.ESCPR, Driver.HPLIP, Driver.GUTENPRINT, Driver.POSTSCRIPT)
 private val SAVES_TONER = listOf(null, Driver.HBP, Driver.PCL5, Driver.ESCPR, Driver.HPLIP, Driver.CAPT, Driver.GUTENPRINT)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -345,9 +353,9 @@ private fun SettingsSheet(state: UiState, model: MainViewModel, onClosed: () -> 
                     Line()
                 }
                 Toggle("Fit to paper", state.fit, onChange = model::setFit)
-                if (state.driver in HAS_COLOR) {
+                if (state.hasColor) {
                     Line()
-                    Toggle("Color, if the printer has it", o.color) { model.setOptions(o.copy(color = it)) }
+                    Toggle("Grayscale", !o.color) { model.setOptions(o.copy(color = !it)) }
                 }
                 if (state.driver in SAVES_TONER) {
                     Line()
