@@ -210,8 +210,18 @@ class TestPage(
             y += size * 0.6f + 7
         }
 
+        cardCheck(canvas, scale)
         table(canvas)
         canvas.drawText("Printed with PrintOnTheGo ${BuildConfig.VERSION_NAME}", LEFT, BOTTOM - 4, text(9f))
+    }
+
+    /** Two lines as far apart as the sides of a bank card, in real size however much the rest had to shrink. */
+    private fun cardCheck(canvas: Canvas, scale: Float) {
+        // ISO/IEC 7810 ID-1, which most ID cards and driver's licenses follow too.
+        val (side, length) = listOf("long side, 85.6 mm" to 8.56f, "short side, 54 mm" to 5.398f)
+            .map { (side, cm) -> side to cm * CM / scale }.firstOrNull { it.second <= RIGHT - LEFT } ?: return
+        for (x in listOf(WIDTH / 2 - length / 2, WIDTH / 2 + length / 2)) canvas.drawLine(x, 491f, x, 505f, line(0.4f / scale))
+        canvas.drawText("Measure with a credit card, ID, etc. ($side)", WIDTH / 2, 501f, text(8.5f, Paint.Align.CENTER))
     }
 
     /** Every hue around the edge, fading to white in the middle. */
