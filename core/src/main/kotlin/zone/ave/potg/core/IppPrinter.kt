@@ -60,6 +60,8 @@ class IppPrinter(private val client: IppClient) {
                     if (printer.strings("print-color-mode-supported").isNotEmpty()) {
                         keywords("print-color-mode", if (encoder.channels == 3) "color" else "monochrome")
                     }
+                    // Pages already have the size of the paper. Some printers would shrink them to fit inside their margins.
+                    if ("none" in printer.strings("print-scaling-supported")) keywords("print-scaling", "none")
                 },
                 document = {
                     try {

@@ -93,6 +93,16 @@ class IppTest {
     }
 
     @Test
+    fun `asks for the real size if the printer knows how`() {
+        fun send(vararg scaling: String): String {
+            val printer = Reply(0).text(0x49, "document-format-supported", "image/urf").text(0x44, "print-scaling-supported", *scaling).bytes()
+            return run(http(printer), http(job(9)), http(job(9)))
+        }
+        assertTrue(send("auto", "fit", "none").contains("print-scaling\u0000\u0004none"))
+        assertFalse(send("auto", "fit").contains("print-scaling"))
+    }
+
+    @Test
     fun `prints and waits for the job`() {
         val sent = run(chunked(printerReply()), http(job(3)), http(job(5)), http(Reply(0).bytes()), http(job(9)))
         assertTrue(sent.contains("image/urf"))
