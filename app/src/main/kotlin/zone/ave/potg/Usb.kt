@@ -58,7 +58,7 @@ object UsbPrinters {
         val candidates = Catalog.drivers(context).candidates(id, hasRaw, hasIpp)
         return Printer(
             key, name, Link.Usb(device), usb.hasPermission(device), id, hasRaw, hasIpp,
-            chosen, candidates, Printers.lightness(context, key), Catalog.drivers(context).makesDots(chosen ?: candidates.firstOrNull()),
+            chosen, candidates, Printers.lightness(context, key, chosen ?: candidates.firstOrNull()), Catalog.drivers(context).makesDots(chosen ?: candidates.firstOrNull()),
         )
     }
 

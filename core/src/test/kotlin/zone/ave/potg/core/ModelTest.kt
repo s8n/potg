@@ -134,6 +134,12 @@ class ModelTest {
     }
 
     @Test
+    fun `only HBP starts with lighter grays`() {
+        for (driver in Driver.entries) assertEquals(if (driver == Driver.HBP) 2 else 0, drivers.defaultLightness(DriverChoice(driver)))
+        assertEquals(0, drivers.defaultLightness(null))
+    }
+
+    @Test
     fun `gray correction keeps the ends and the order`() {
         for (mode in Halftone.entries) {
             val all = (-Halftoner.MAX_LIGHTNESS..Halftoner.MAX_LIGHTNESS).map { Halftoner.tones(mode, it) }

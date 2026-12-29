@@ -121,7 +121,7 @@ object NetworkPrinters {
         val candidates = Catalog.drivers(context).candidates(id, hasRaw, hasIpp)
         return Printer(
             printer.key, printer.name.ifBlank { printer.endpoints.firstOrNull()?.host ?: "Network printer" }, Link.Network(printer), true, id, hasRaw, hasIpp,
-            chosen, candidates, Printers.lightness(context, printer.key), Catalog.drivers(context).makesDots(chosen ?: candidates.firstOrNull()),
+            chosen, candidates, Printers.lightness(context, printer.key, chosen ?: candidates.firstOrNull()), Catalog.drivers(context).makesDots(chosen ?: candidates.firstOrNull()),
         )
     }
 

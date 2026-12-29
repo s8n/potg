@@ -129,6 +129,9 @@ class Drivers(
         else -> false
     }
 
+    /** The [PrintOptions.lightness] to use until the user picks one. HBP's was chosen on paper, on an MFC-L2800DW. */
+    fun defaultLightness(choice: DriverChoice?): Int = if (choice?.driver == Driver.HBP) 2 else 0
+
     fun foo2zjs(options: PrintOptions, model: PrinterModel) = foo2zjs.job(options, model)
 
     fun trays(choice: DriverChoice?): List<Tray> = when (choice?.driver) {

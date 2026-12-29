@@ -69,7 +69,7 @@ Required repository secrets:
 
 ### Manual checks
 
-- **Brother MFC-L2800DW (USB, HBP):** test page printed with correct layout and text on v0.5.0; grays were too dark. The lighter default added in v0.7.0 has not been re-tested on paper yet.
+- **Brother MFC-L2800DW (USB, HBP):** test page printed with correct layout and text on v0.5.0; grays were too dark. On v0.7.1, grays look right with **Gray level** at "Lighter by 2", which is now the default for HBP. The defaults for other drivers are estimates.
 - **IPP / IPPS:** tested in an emulator against CUPS's `ippeveprinter`.
 - **Gutenprint:** verified output is produced for all models supporting A4; decoded and visually inspected one model (Epson Stylus Photo R300).
 - **foo2zjs:** A4 pages round-trip cleanly for 21 of 23 printer families (HP LaserJet P1102 family and Konica Minolta magicolor 2480 MF could not be decoded and remain unchecked).

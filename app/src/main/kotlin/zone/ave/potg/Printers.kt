@@ -111,7 +111,9 @@ object Printers {
     fun chosenDriver(context: Context, key: String) =
         Catalog.drivers(context).restore(prefs(context).getString("driver/$key", null))
 
-    fun lightness(context: Context, key: String) = prefs(context).getInt("lightness/$key", 0)
+    /** What the user picked for this printer, or what suits its [driver]. */
+    fun lightness(context: Context, key: String, driver: DriverChoice?) =
+        prefs(context).getInt("lightness/$key", Catalog.drivers(context).defaultLightness(driver))
     fun setLightness(context: Context, key: String, value: Int) = prefs(context).edit { putInt("lightness/$key", value) }
 
     fun setDriver(context: Context, key: String, driver: DriverChoice?) = prefs(context).edit {
