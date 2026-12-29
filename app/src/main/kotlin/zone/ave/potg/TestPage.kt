@@ -139,19 +139,19 @@ class TestPage(
 
     /** Centimeters at the top and right, inches at the bottom and left, all measured from the edge of the paper. */
     private fun rulers(canvas: Canvas, w: Float, h: Float) {
-        ruler(w, CM / 10, 10) { at, length, number ->
+        ruler(w, CM / 10, 10, 0f) { at, length, number ->
             canvas.drawLine(at, RULER, at, RULER + length, line(0.4f))
             if (number != null) canvas.drawText(number, at + 2, RULER + 13, text(7f))
         }
-        ruler(h, CM / 10, 10) { at, length, number ->
+        ruler(h, CM / 10, 10, CORNER) { at, length, number ->
             canvas.drawLine(w - RULER, at, w - RULER - length, at, line(0.4f))
             if (number != null) canvas.drawText(number, w - RULER - 13, at + 8, text(7f, Paint.Align.CENTER))
         }
-        ruler(w, INCH / 8, 8) { at, length, number ->
+        ruler(w, INCH / 8, 8, 0f) { at, length, number ->
             canvas.drawLine(at, h - RULER, at, h - RULER - length, line(0.4f))
             if (number != null) canvas.drawText(number, at + 2, h - RULER - 8, text(7f))
         }
-        ruler(h, INCH / 8, 8) { at, length, number ->
+        ruler(h, INCH / 8, 8, CORNER) { at, length, number ->
             canvas.drawLine(RULER, at, RULER + length, at, line(0.4f))
             if (number != null) canvas.drawText(number, RULER + 13, at + 8, text(7f, Paint.Align.CENTER))
         }
@@ -162,12 +162,13 @@ class TestPage(
         canvas.withRotation(-90f, RULER + 25, h / 2) { drawText("Inches. Confirm with a ruler", RULER + 25, h / 2, check) }
     }
 
-    private fun ruler(side: Float, step: Float, perUnit: Int, mark: (at: Float, length: Float, number: String?) -> Unit) {
-        // The corners stay empty, so that two rulers never cross.
-        val marks = (1..(side / step).toInt()).filter { it * step > RULER + CORNER && it * step < side - RULER - CORNER }
+    private fun ruler(side: Float, step: Float, perUnit: Int, corner: Float, mark: (at: Float, length: Float, number: String?) -> Unit) {
+        // Only the rulers across run into the corners, so that two never cross.
+        val marks = (1..(side / step).toInt()).filter { it * step > RULER + corner && it * step < side - RULER - corner }
         for (i in marks) {
             when {
-                i % perUnit == 0 -> mark(i * step, 14f, (i / perUnit).toString())
+                // Without a number where it would run into the frame.
+                i % perUnit == 0 -> mark(i * step, 14f, (i / perUnit).toString().takeIf { i * step < side - RULER - 11 })
                 i % (perUnit / 2) == 0 -> mark(i * step, 8f, null)
                 else -> mark(i * step, 4f, null)
             }
